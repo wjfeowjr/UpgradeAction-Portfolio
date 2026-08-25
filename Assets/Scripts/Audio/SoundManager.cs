@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 public class SoundManager : Singleton<SoundManager>
 {
@@ -8,15 +7,22 @@ public class SoundManager : Singleton<SoundManager>
     private readonly Dictionary<string, AudioClip> soundDic = new Dictionary<string, AudioClip>();
     private readonly Dictionary<string, float> lastPlayTime = new Dictionary<string, float>();
     private readonly float minInterval = 0.05f; // 최소 0.05초 간격으로 제한
-    
-    [SerializeField] private List<AudioClip> soundList = new List<AudioClip>();
+
+    // 클립 목록은 SoundCatalog 에셋이 들고 있다. 씬에는 이 참조 한 줄만 남는다.
+    [SerializeField] private SoundCatalog catalog;
 
     protected override void Awake()
     {
         base.Awake();
         myAudioSource = GetComponent<AudioSource>();
-        
-        foreach (var sound in soundList)
+
+        if (!catalog)
+        {
+            Debug.LogError("SoundManager 에 SoundCatalog 가 연결되지 않았습니다.");
+            return;
+        }
+
+        foreach (var sound in catalog.Clips)
         {
             string soundName = sound.name;
             if (soundDic.ContainsKey(soundName))
@@ -43,10 +49,5 @@ public class SoundManager : Singleton<SoundManager>
             lastPlayTime[uniqueId] = now;
         }
         myAudioSource.PlayOneShot(soundDic[uniqueId], volumeScale);
-    }
-
-    public List<AudioClip> GetSoundList()
-    {
-        return soundList;
     }
 }

@@ -1,5 +1,4 @@
 // GameManager - 오브젝트 풀 · 스프라이트 아틀라스
-using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.U2D;
@@ -10,12 +9,6 @@ public partial class GameManager
     {
         pool.SetAllPrefabsActive(active);
         GameLog.Info($"{pool.PrefabCount}개의 프리팹 {(active ? "활성화" : "비활성화")}완료");
-    }
-
-    // PrefabCacher(에디터 툴)가 인스펙터 목록을 직접 채운다
-    public List<GameObject> GetPrefabList()
-    {
-        return prefabList;
     }
 
     private void InitAtlas(SpriteAtlas spriteAtlas)

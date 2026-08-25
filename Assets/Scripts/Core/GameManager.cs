@@ -169,8 +169,8 @@ public partial class GameManager : Singleton<GameManager>
     [SerializeField] private Transform highestPool;
 
     [SerializeField] private List<Player> players = new List<Player>();
-    // PrefabCacher(에디터 툴)가 채운다. ObjectPoolService 생성 시 넘긴다.
-    [SerializeField] private List<GameObject> prefabList = new List<GameObject>();
+    // 프리팹 목록은 PoolPrefabCatalog 에셋이 들고 있다. ObjectPoolService 생성 시 넘긴다.
+    [SerializeField] private PoolPrefabCatalog prefabCatalog;
     [SerializeField] private List<Monster> monsterList = new List<Monster>();
     
     [SerializeField] private FadeSystem fadeSystem;
@@ -516,11 +516,11 @@ public partial class GameManager : Singleton<GameManager>
         // 테이블 로드 직후에 생성한다 (조회 캐시를 만들어야 하므로 순서가 중요하다)
         localization = new LocalizationService(tableManager.talkTable, tableManager.itemTable);
 
-        // prefabList 는 PrefabCacher 가 에디터에서 채워둔 상태여야 한다
+        // prefabCatalog 는 인스펙터에 연결되어 있고, 캐싱이 끝난 상태여야 한다
         // 테이블 복제본. SetCopyData 는 Awake 에서 따로 부른다.
         gameData = new GameDataService(tableManager);
 
-        pool = new ObjectPoolService(prefabList);
+        pool = new ObjectPoolService(prefabCatalog ? prefabCatalog.Prefabs : null);
         flow = new GameFlowService();
         settings = new GameSettings();
     }
