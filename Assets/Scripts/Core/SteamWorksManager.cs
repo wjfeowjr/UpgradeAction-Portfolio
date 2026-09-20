@@ -1,5 +1,4 @@
 using System;
-using Cysharp.Threading.Tasks;
 using Steamworks;
 using UnityEngine;
 
@@ -149,48 +148,26 @@ public class SteamWorksManager : SingletonMono<SteamWorksManager>
         }
     }
     
-    // 1차 유도: 보스 연출(Product6) 종료 직후. 최초 1회만 띄우고, 팝업이 닫힐 때까지 대기한다.
-    public async UniTask ShowFirstWishlistPopupAsync()
-    {
-        if (GameManager.Instance.IsFirstWishlistShown)
-            return;
-
-        GameManager.Instance.IsFirstWishlistShown = true;
-
-        var completion = new UniTaskCompletionSource();
-        SpawnWishlistPopup(() => completion.TrySetResult());
-        await completion.Task;
-    }
-
-    // 2차 유도: 데모 마지막 구역의 세이브 포인트.
-    // 1차에서 "예"를 눌렀으면 띄우지 않고, 거절했을 때만 한 번 더 묻는다.
+    // 위시리스트 유도: 데모 마지막 구역의 세이브 포인트에서 최초 1회만 띄운다.
     // 팝업을 띄웠으면 true를 반환하며, closeAction은 예/아니오 어느 쪽이든 팝업이 닫힌 뒤 호출된다.
+    // "예"를 누르면 스토어를 연다.
     public bool TryShowWishlistPopup(Action closeAction)
     {
-        if (GameManager.Instance.IsWishlistAccepted || GameManager.Instance.IsSecondWishlistShown)
+        if (GameManager.Instance.IsWishlistShown)
             return false;
 
-        GameManager.Instance.IsSecondWishlistShown = true;
-
-        SpawnWishlistPopup(closeAction);
-        return true;
-    }
-
-    // 공통 팝업 생성. "예"를 누르면 수락으로 기록하고 스토어를 연다.
-    private void SpawnWishlistPopup(Action closeAction)
-    {
-        // 띄운 시점의 표시 여부를 즉시 기록해 중복 노출을 막는다
+        // 띄운 시점에 즉시 기록해 중복 노출을 막는다
+        GameManager.Instance.IsWishlistShown = true;
         GameManager.Instance.SaveGame();
 
         GameManager.Instance.SpawnSelect(GameManager.Instance.GetTalk(41004), null, 0,
             () =>
             {
-                GameManager.Instance.IsWishlistAccepted = true;
-                GameManager.Instance.SaveGame();
                 OpenWishlistPage();
                 closeAction?.Invoke();
             },
             () => closeAction?.Invoke());
+        return true;
     }
 
     public void OpenWishlistPage()

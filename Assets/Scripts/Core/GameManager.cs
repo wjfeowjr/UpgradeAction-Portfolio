@@ -350,22 +350,10 @@ public partial class GameManager : Singleton<GameManager>
         set => saveData.firstPortal = value;
     }
 
-    public bool IsWishlistAccepted
+    public bool IsWishlistShown
     {
-        get => saveData.isWishlistAccepted;
-        set => saveData.isWishlistAccepted = value;
-    }
-
-    public bool IsFirstWishlistShown
-    {
-        get => saveData.isFirstWishlistShown;
-        set => saveData.isFirstWishlistShown = value;
-    }
-
-    public bool IsSecondWishlistShown
-    {
-        get => saveData.isSecondWishlistShown;
-        set => saveData.isSecondWishlistShown = value;
+        get => saveData.isWishlistShown;
+        set => saveData.isWishlistShown = value;
     }
 
     public bool FirstGetSkill

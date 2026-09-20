@@ -182,6 +182,10 @@ public class ConstValues : Singleton<ConstValues>
     public const string Pattern2 = "Pattern2";
     public const string Pattern3 = "Pattern3";
     public const string Pattern4 = "Pattern4";
+
+    public const string Step = "Step";
+    public const string Step1 = "Step1";
+    public const string Step2 = "Step2";
     
     public const string Appear = "Appear";
     public const string AppearEnd = "AppearEnd";

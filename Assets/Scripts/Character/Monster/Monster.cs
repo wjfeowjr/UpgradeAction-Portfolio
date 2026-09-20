@@ -1883,6 +1883,58 @@ public class Monster : Character
         return ray.collider != null && ray.collider.CompareTag(ConstValues.Player);
     }
     
+    // 스탭 이동(살짝 점프해서 앞/뒤로 이동)
+    protected async UniTask MonsterStep(float delay1, float delay2, float stepDistance, float travelTime)
+    {
+        SetTriggerAnimator(ConstValues.Step);
+        
+        LookAt(GameManager.Instance.CurPlayer.transform.position.x);
+
+        int rand = Random.Range(0, 2);
+
+        bool isFrontStep = rand == 0;
+        float forward = transform.localScale.x > 0 ? 1f : -1f;
+        float stepDirection;
+
+        if (await AttackDelay(delay1).SuppressCancellationThrow())
+            return;
+
+        if (isFrontStep)
+            stepDirection = forward;
+        else
+            stepDirection = -forward;
+
+        // 살짝 점프하며 스탭 이동
+        LandingStateSetting(ELandingState.Air);
+        Vector2 start = transform.position;
+        Vector2 end = new Vector2(start.x + stepDirection * stepDistance, start.y);
+
+        if (isFrontStep)
+            SetTriggerAnimator(ConstValues.Pattern);
+        else
+            SetTriggerAnimator(ConstValues.Pattern2);
+
+        myRigidbody.linearVelocity = CalculateLaunchVelocity(start, end, travelTime);
+
+        // 지면에서 떨어진 뒤 다시 착지할 때까지 대기
+        if (await WaitUntilDelay(() => !isGrounded, stateCancellation).SuppressCancellationThrow())
+            return;
+
+        if (await WaitUntilDelay(() => isGrounded, stateCancellation).SuppressCancellationThrow())
+            return;
+
+        // 착지
+        if (isFrontStep)
+            SetTriggerAnimator(ConstValues.Pattern);
+        else
+            SetTriggerAnimator(ConstValues.Pattern2);
+
+        LandingStateSetting(ELandingState.Ground);
+        myRigidbody.linearVelocity = new Vector2(0, myRigidbody.linearVelocity.y);
+        if (await AttackDelay(delay2).SuppressCancellationThrow())
+            return;
+    }
+    
     protected override void LandingAction()
     {
         // 점프 착지

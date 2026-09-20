@@ -41,12 +41,8 @@ public class SaveData
     public bool firstDamaged;
     public bool firstPortal;
 
-    // 위시리스트 유도 팝업에서 "예"를 눌러 스토어로 이동한 적이 있는지
-    public bool isWishlistAccepted;
-    // 1차 유도(보스 연출 Product6 종료 직후)를 이미 띄웠는지
-    public bool isFirstWishlistShown;
-    // 2차 유도(데모 마지막 구역 세이브 포인트)를 이미 띄웠는지
-    public bool isSecondWishlistShown;
+    // 위시리스트 유도(데모 마지막 구역 세이브 포인트)를 이미 띄웠는지
+    public bool isWishlistShown;
 
     // 전체 보스 수 (모든 Room의 bosses 배열 크기 합)
     public int bossCount;
