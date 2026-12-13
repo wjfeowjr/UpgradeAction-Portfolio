@@ -26,7 +26,7 @@
 | **장르** | 2D 액션 메트로배니아 (횡스크롤) |
 | **엔진** | Unity `6000.3.10f1` / C# |
 | **개발 인원** | 1인 (기획·프로그래밍·연출) |
-| **코드 규모** | C# 스크립트 227개 / 약 41,400줄 (에디터 툴 6개 · EditMode 테스트 50개 포함) |
+| **코드 규모** | C# 스크립트 227개 / 약 41,400줄 (에디터 툴 6개 포함) |
 | **컨텐츠 규모** | 룸 51개 · 몬스터 21종 · 플레이어블 3종 |
 | **지원 언어** | 8개 (한/영/일/중간체/중번체/스페인/러시아/포르투갈) |
 | **플랫폼** | PC (Steam / Steamworks.NET 연동) |
@@ -317,7 +317,7 @@ flowchart TD
     AUD[BgmManager / SoundManager]
     STM[SteamWorksManager<br/>플랫폼 연동]
 
-    subgraph SVC["분리된 서비스 (MonoBehaviour 아님 · 테스트 가능)"]
+    subgraph SVC["분리된 서비스 (MonoBehaviour 아님)"]
         POOL[ObjectPoolService<br/>오브젝트 풀]
         LOC[LocalizationService<br/>다국어 조회]
     end
@@ -347,14 +347,14 @@ GameManager.Text.cs          32줄   다국어 서비스 위임
 > `partial` 은 파일만 가를 뿐 **결합을 줄이지 않습니다.** 위 9개는 여전히 한 클래스입니다.
 > 실제로 뽑아낸 것은 아래 서비스들이고, 무엇을 뽑을지는 필드 의존도로 판정했습니다.
 
-| 서비스 | 책임 | 테스트 |
-|---|---|---:|
-| `LocalizationService` | 다국어 텍스트 조회 | 10개 |
-| `ObjectPoolService` | 오브젝트 풀 | 13개 |
-| `GameFlowService` | 시간 정지 · 입력 잠금 · 슬로우모션 | 10개 |
-| `TableParse` | 테이블 파싱 (로케일 고정) | 10개 |
-| `RoomMinimap` | 미니맵 공개 상태 | 7개 |
-| `MinimapCellCodec` | 미니맵 세이브 형식 | 9개 |
+| 서비스 | 책임 |
+|---|---|
+| `LocalizationService` | 다국어 텍스트 조회 |
+| `ObjectPoolService` | 오브젝트 풀 |
+| `GameFlowService` | 시간 정지 · 입력 잠금 · 슬로우모션 |
+| `TableParse` | 테이블 파싱 (로케일 고정) |
+| `RoomMinimap` | 미니맵 공개 상태 |
+| `MinimapCellCodec` | 미니맵 세이브 형식 |
 
 ### 캐릭터 상속 구조
 
@@ -559,7 +559,7 @@ public class ObjectPoolService
 
 **이 패턴의 핵심은 `Instantiate` 를 줄이는 것이 아니라, 재사용 시 이전 상태를
 물려받는 위험을 관리하는 것**입니다. 실제로 파티클 잔상이 남거나 미사일이
-이전 소유자의 콜백을 물고 다니던 버그를 겪었고, 그래서 재사용 규칙을 테스트 13개로 고정했습니다.
+이전 소유자의 콜백을 물고 다니던 버그를 겪었고, 그래서 꺼낼 때의 초기화를 `Spawn` 한 곳에 모아, 어떤 경로로 꺼내도 같은 규칙을 거치게 했습니다.
 
 ### MVP (Model–View–Presenter)
 
@@ -660,19 +660,18 @@ public class UIGoodsView : MonoBehaviour
 ### 담긴 것
 
 > 📌 **전체 코드가 아니라, 문서에서 설명한 부분의 대표 코드만 발췌했습니다.**
-> 전체 규모는 **C# 스크립트 227개 / 약 41,400줄**이고, 이 저장소에는 그중 **122개**가 있습니다.
+> 전체 규모는 **C# 스크립트 227개 / 약 41,400줄**이고, 이 저장소에는 그중 **117개**가 있습니다.
 > 같은 패턴이 반복되는 부분(몬스터 21종, 팝업 30종 등)은 **대표 사례만** 담았습니다.
 > 예를 들어 `Monster` 기반 클래스와 변형 5종이 있으면 상속 구조를 판단하기에 충분하다고 보았습니다.
 
 ```
 Assets/Scripts/     게임 로직 111개 (발췌)
 Assets/Editor/      직접 만든 에디터 툴 6개 (전부)
-Assets/Tests/       EditMode 테스트 50개 (전부)
 ```
 
 이 README 에서 근거로 든 코드는 전부 담았습니다.
 `RoomMinimap` · `MinimapCellCodec` · `GameFlowService` · `TableParse` ·
-`LocalizationService` · `ObjectPoolService` 와 각각의 테스트가 여기 있습니다.
+`LocalizationService` · `ObjectPoolService` 가 여기 있습니다.
 
 폴더 구조는 실제 프로젝트와 동일하게 유지했습니다.
 
