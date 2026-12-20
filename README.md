@@ -38,12 +38,9 @@ Assets/Scripts
 
 ### SRP — 단일 책임
 
-**전:** `GameManager` 싱글턴 하나가 partial 파일 9개, 2,971줄에 걸쳐 입력 · 세이브 · 진행도 · 풀 · UI · 텍스트를 모두 가지고 있었습니다.
-코드 전체에서 `*Manager.Instance` 호출이 1,660곳이었습니다.
+상태마다 주인을 따로 둡니다. 입력 · 세이브 · 진행도 · 풀 · UI · 텍스트는 각각의 서비스가 맡고, 각 서비스는 자기 필드를 직접 가집니다. 전역 관리자 클래스와 싱글턴은 쓰지 않습니다.
 
-**후:** 상태마다 주인을 따로 두었습니다. 각 서비스는 자기 필드를 직접 가지며, `GameManager` 와 싱글턴 기반 클래스는 삭제했습니다.
-
-전투 판정을 예로 들면, 883줄짜리 `Attack` 컴포넌트가 하던 일을 셋으로 나눴습니다.
+전투 판정을 예로 들면, 맞는 순간의 일을 세 클래스로 나눕니다.
 
 | 클래스 | 맡는 일 |
 |---|---|
@@ -96,8 +93,8 @@ public interface ISaveParticipant
 
 ### OCP — 개방 · 폐쇄
 
-기능을 추가할 때 기존 코드를 고치지 않고 **클래스 하나와 등록 한 줄**만 더하도록 했습니다.
-같은 구조를 세 곳에 썼습니다.
+기능을 추가할 때 기존 코드를 고치지 않고 **클래스 하나와 등록 한 줄**만 더합니다.
+같은 구조를 세 곳에 씁니다.
 
 | 확장 지점 | 등록 위치 | 구현 수 |
 |---|---|---|
@@ -105,28 +102,7 @@ public interface ISaveParticipant
 | 방 연출 (`IRoomProduction`) | `RoomProductions` | 12 |
 | 대화 끝 이벤트 (`IDialogueEvent`) | `GameBootstrap` → `DialogueEventRunner` | 2 |
 
-**전:** 패시브가 `Player` 안의 `switch` 였습니다. 패시브를 더하려면 `Player` 를 고쳐야 했습니다.
-
-```csharp
-// 예전 Player.cs (자원을 얻을 때)
-switch (playerStat.passive)
-{
-    case ConstValues.Fury:
-        if (playerStat.resource >= playerStat.maxResource)
-        {
-            SpawnAttack(ConstValues.BerserkerFuryExplosion, centerPos);
-            var furyPassive = GameManager.Instance.GetPassiveCopy(playerStat.passive);
-            AddBuff(furyPassive.buffId, furyPassive.buffValue, furyPassive.buffTime, 0);
-            playerStat.resource = 0;
-            GameManager.Instance.RefreshPlayerResource();
-        }
-        break;
-    case ConstValues.SmileShot:
-        ...
-}
-```
-
-**후:** 패시브마다 파일 하나이고, `Player` 는 훅을 부르기만 합니다.
+패시브마다 파일 하나이고, `Player` 는 훅을 부르기만 합니다. 패시브를 더해도 `Player` 는 고치지 않습니다.
 
 ```csharp
 // Character/Player/Passive/PassiveRegistry.cs
@@ -360,7 +336,7 @@ public GameObject Spawn(string id, Vector3 position)
 
 ### MVP
 
-HUD 는 View(`MonoBehaviour`, 그리기만 함)와 Presenter(일반 클래스, 이벤트를 듣고 View 를 고침)로 나눴습니다.
+HUD 는 View(`MonoBehaviour`, 그리기만 함)와 Presenter(일반 클래스, 이벤트를 듣고 View 를 고침)로 나눕니다.
 `HudPresenter` 는 영역별 Presenter 6개를 만들고 정리만 합니다. 다시 그리라고 부르는 `Refresh*` 호출이 없습니다.
 
 ```csharp
@@ -898,7 +874,7 @@ public void Migrate(SaveData data)
 ```
 
 - `JsonUtility` 는 `Dictionary` 를 직렬화하지 못합니다. 세이브의 목록(`progress.players`, `relics.owned` 등)은 `List` 로 둡니다. 항목이 3~20개라 선형 탐색으로 충분합니다.
-- 방 기록은 로드할 때마다 씬에 배치된 오브젝트와 개수를 맞춥니다(`Room.InfoSetting`). 레벨에 상자를 더 놓아도 예전 세이브가 그대로 읽힙니다.
+- 방 기록은 로드할 때마다 씬에 배치된 오브젝트와 개수를 맞춥니다(`Room.InfoSetting`). 방에 상자를 더 놓아도 이미 있는 세이브를 그대로 읽습니다.
 
 ### 설정: PlayerPrefs
 
