@@ -1,9 +1,9 @@
 # Damn Adventure — 코드 포트폴리오
 
-세 캐릭터를 바꿔 가며 싸우는 2D 액션 RPG입니다. 이 저장소에는 코드(`Assets/Scripts`, `Assets/Editor`)만 담았습니다.
+세 명의 캐릭터를 교체하며 싸우는 2D 액션 RPG입니다. 이 저장소에는 스크립트 코드(`Assets/Scripts`, `Assets/Editor`)만 정리해 두었습니다.
 
-| | |
-|---|---|
+| 항목 | 내용 |
+| --- | --- |
 | 엔진 | Unity 6 (6000.3), URP 2D |
 | 언어 | C# |
 | 주요 라이브러리 | UniTask, DOTween, Input System, TextMeshPro |
@@ -11,44 +11,42 @@
 
 ```
 Assets/Scripts
-├─ Core/        부트스트랩 · 서비스 레지스트리 · 데이터 테이블 · 세이브 · 씬 전환 · 입력 · 설정
-├─ Character/   Character 와 Player / Monster / Npc, 파츠 · 스킬 · 패턴 · 패시브
-├─ Combat/      히트박스 · 판정 · 투사체 · 생성
-├─ Progression/ 골드 · 아이템 · 스킬 성장 · 유물 · 파티 · 방 진행 (세이브 참여자)
-├─ World/       방 · 방 연출 · 맵 오브젝트 · 카메라
-├─ UI/          HUD(MVP) · 팝업 · 상호작용 UI
-└─ Audio/       배경음 · 효과음
+├─ Core/        부트스트랩, 서비스 레지스트리, 데이터 테이블, 세이브, 씬 전환, 입력, 설정
+├─ Character/   Character와 Player/Monster/Npc, 파츠, 스킬, 패턴, 패시브
+├─ Combat/      히트박스, 피격 판정, 투사체, 스폰
+├─ Progression/ 골드, 아이템, 스킬 성장, 유물, 파티, 방 진행 (세이브 참여자)
+├─ World/       방, 방 연출, 맵 오브젝트, 카메라
+├─ UI/          HUD(MVP), 팝업, 상호작용 UI
+└─ Audio/       배경음, 효과음
 ```
 
 ## 목차
 
 - [SOLID 원칙 적용](#solid-원칙-적용)
   - [SRP — 단일 책임](#srp--단일-책임)
-  - [OCP — 개방 · 폐쇄](#ocp--개방--폐쇄)
+  - [OCP — 개방·폐쇄](#ocp--개방폐쇄)
   - [LSP — 리스코프 치환](#lsp--리스코프-치환)
   - [ISP — 인터페이스 분리](#isp--인터페이스-분리)
   - [DIP — 의존성 역전](#dip--의존성-역전)
 - [사용한 디자인 패턴](#사용한-디자인-패턴)
-- [유니티 구동 순서에 따른 설계](#유니티-구동-순서에-따른-설계)
-- [데이터 불러오는 방식](#데이터-불러오는-방식)
-
----
+- [유니티 실행 순서에 맞춘 설계](#유니티-실행-순서에-맞춘-설계)
+- [데이터 로딩 방식](#데이터-로딩-방식)
 
 ## SOLID 원칙 적용
 
 ### SRP — 단일 책임
 
-상태마다 주인을 따로 둡니다. 입력 · 세이브 · 진행도 · 풀 · UI · 텍스트는 각각의 서비스가 맡고, 각 서비스는 자기 필드를 직접 가집니다. 전역 관리자 클래스와 싱글턴은 쓰지 않습니다.
+전역 매니저나 싱글턴을 두지 않고 입력, 세이브, 진행도, 오브젝트 풀, UI, 텍스트를 각각 별도의 서비스로 분리했습니다. 각 서비스가 자신의 상태를 직접 관리하도록 구성했습니다.
 
-전투 판정을 예로 들면, 맞는 순간의 일을 세 클래스로 나눕니다.
+전투 판정도 히트박스 제어, 피해 계산, 오브젝트 생성을 세 클래스로 나눠 두었습니다.
 
-| 클래스 | 맡는 일 |
-|---|---|
-| `Attack` | 히트박스. 콜라이더를 켜고 끄는 시점, 같은 대상 중복 타격 방지 |
-| `HitResolver` | 맞았을 때의 규칙. 진영 · 무적 · 반격 · 피해 · 디버프 · 리액션 |
-| `CombatSpawner` | 테이블을 읽어 이펙트 · 히트박스 · 투사체를 만든다 |
+| 클래스 | 역할 |
+| --- | --- |
+| `Attack` | 히트박스 관리 (콜라이더 활성 시점 제어, 동일 대상 중복 타격 방지) |
+| `HitResolver` | 피격 규칙 처리 (진영, 무적, 반격, 피해량, 디버프, 리액션) |
+| `CombatSpawner` | 테이블 데이터를 읽어 이펙트, 히트박스, 투사체 생성 |
 
-```csharp
+```cs
 // Combat/HitResolver.cs
 public void Resolve(Attack attack, Collider2D col)
 {
@@ -74,9 +72,9 @@ public void Resolve(Attack attack, Collider2D col)
 }
 ```
 
-세이브도 같은 원칙입니다. 세이브 파일을 한 곳에서 채우지 않고, 상태를 가진 시스템이 각자 자기 구역만 읽고 씁니다.
+세이브 구조도 비슷합니다. `SaveService`가 모든 데이터를 한 번에 긁어모으는 대신, 각 시스템이 `ISaveParticipant`를 구현해 자신이 담당하는 섹션만 읽고 씁니다.
 
-```csharp
+```cs
 // Core/Save/ISaveParticipant.cs
 // 각 시스템은 SaveData 에서 자기 섹션만 다룬다. 다른 시스템의 섹션을 건드리지 않는다.
 public interface ISaveParticipant
@@ -87,24 +85,21 @@ public interface ISaveParticipant
 }
 ```
 
-참여자: `Wallet`, `ItemInventory`, `NpcProgress`, `SkillProgression`, `RelicInventory`, `EquipmentInventory`, `PartyRoster`, `RoomProgress`, `PlayRecord`, `PotionUpgrade`
+참여 클래스: `Wallet`, `ItemInventory`, `NpcProgress`, `SkillProgression`, `RelicInventory`, `EquipmentInventory`, `PartyRoster`, `RoomProgress`, `PlayRecord`, `PotionUpgrade`
 
----
+### OCP — 개방·폐쇄
 
-### OCP — 개방 · 폐쇄
-
-기능을 추가할 때 기존 코드를 고치지 않고 **클래스 하나와 등록 한 줄**만 더합니다.
-같은 구조를 세 곳에 씁니다.
+새 기능을 추가할 때 기존 코드를 수정하지 않고 클래스 파일 하나와 등록 코드 한 줄만 더하는 구조로 통일했습니다. 아래 세 영역에서 같은 방식을 씁니다.
 
 | 확장 지점 | 등록 위치 | 구현 수 |
-|---|---|---|
+| --- | --- | --- |
 | 캐릭터 패시브 (`PlayerPassiveBase`) | `PassiveRegistry` | 3 |
 | 방 연출 (`IRoomProduction`) | `RoomProductions` | 12 |
-| 대화 끝 이벤트 (`IDialogueEvent`) | `GameBootstrap` → `DialogueEventRunner` | 2 |
+| 대화 종료 이벤트 (`IDialogueEvent`) | `GameBootstrap` → `DialogueEventRunner` | 2 |
 
-패시브마다 파일 하나이고, `Player` 는 훅을 부르기만 합니다. 패시브를 더해도 `Player` 는 고치지 않습니다.
+패시브는 파일 단위로 분리되어 있고 `Player`는 정해진 훅 메서드만 호출합니다. 덕분에 패시브가 늘어나도 `Player` 코드는 건드리지 않습니다.
 
-```csharp
+```cs
 // Character/Player/Passive/PassiveRegistry.cs
 // 패시브를 추가할 때는 파일 하나와 여기 한 줄이면 된다.
 static PassiveRegistry()
@@ -115,7 +110,7 @@ static PassiveRegistry()
 }
 ```
 
-```csharp
+```cs
 // Character/Player/Passive/FuryPassive.cs — 필요한 훅만 override 한다
 public class FuryPassive : PlayerPassiveBase
 {
@@ -137,9 +132,9 @@ public class FuryPassive : PlayerPassiveBase
 }
 ```
 
-방 연출은 `Rooms.json` 의 트리거 번호로 찾습니다.
+방 연출은 `Rooms.json`에 정의된 트리거 번호로 찾아 실행합니다.
 
-```csharp
+```cs
 // World/Room/Productions/IRoomProduction.cs
 private static readonly Dictionary<int, Func<IRoomProduction>> table = new()
 {
@@ -152,17 +147,13 @@ private static readonly Dictionary<int, Func<IRoomProduction>> table = new()
 };
 ```
 
----
-
 ### LSP — 리스코프 치환
 
-부모 타입으로 다루는 쪽이 자식 타입을 몰라도 되도록, 자식은 부모가 정한 약속만 채웁니다.
+호출하는 쪽이 구체적인 하위 타입을 신경 쓰지 않아도 되도록 반환 규칙과 기본 동작을 맞췄습니다.
 
-**스킬 · 몬스터 패턴:** 플레이어 스킬 15개와 몬스터 패턴 12개는 모두 같은 약속을 따릅니다.
-"끝까지 실행했으면 `true`, 끊겼으면 `false`" 입니다. 쿨타임 · 아머 · 끝난 뒤 복구는 실행하는 쪽(`Player`, `Monster`)이 맡으므로,
-어느 스킬이든 같은 코드로 실행하고 같은 방식으로 정리됩니다.
+**스킬과 몬스터 패턴:** 플레이어 스킬 15개와 몬스터 패턴 12개 모두 "끝까지 실행되면 `true`, 중간에 끊기면 `false`"를 반환합니다. 쿨타임, 아머, 종료 후 상태 복구 같은 공통 처리는 실행 측(`Player`, `Monster`)에서 일괄 관리하므로 어떤 스킬이나 패턴이든 동일한 코드로 실행하고 정리할 수 있습니다.
 
-```csharp
+```cs
 // Character/Player/Skills/PlayerSkill.cs
 public abstract class PlayerSkill
 {
@@ -176,25 +167,22 @@ public abstract class PlayerSkill
 }
 ```
 
-**캐릭터:** `Player` · `Monster` · `Npc` 는 모두 `Character` 를 상속합니다.
-방 연출은 NPC 를 `Character` 로 다뤄 띄우기(`Airborne`) · 이동(`EpisodeMove`) 같은 동작을 플레이어 · 몬스터와 같은 코드로 씁니다.
-
----
+**캐릭터 계층:** `Player`, `Monster`, `Npc`가 모두 `Character`를 상속합니다. 방 연출에서는 NPC도 `Character` 타입으로 다뤄 띄우기(`Airborne`)나 이동(`EpisodeMove`) 같은 연출 메서드를 플레이어·몬스터와 똑같이 재사용합니다.
 
 ### ISP — 인터페이스 분리
 
-큰 클래스를 통째로 넘기지 않고, 받는 쪽이 쓰는 동작만 모은 인터페이스를 넘깁니다.
+클래스 전체를 그대로 넘기지 않고, 사용하는 쪽에 실제로 필요한 기능만 추려 인터페이스로 전달했습니다.
 
-| 인터페이스 | 구현 | 받는 쪽 |
-|---|---|---|
+| 인터페이스 | 구현 | 사용 측 |
+| --- | --- | --- |
 | `IPassiveHost` | `Player` | 패시브 |
 | `IPlayerSkillHost` | `Player` | 스킬 |
 | `IMonsterPatternHost` | `Monster` | 몬스터 패턴 |
-| `IMonsterEvents` 등 이벤트 인터페이스 | 각 채널 | 이벤트를 구독만 하는 쪽 |
+| `IMonsterEvents` 등 이벤트 인터페이스 | 각 채널 | 이벤트 구독 측 |
 
-`Player` 는 `IPassiveHost` 를 **명시적으로** 구현합니다. 패시브 전용 동작이 `Player` 의 공개 API 에 섞이지 않습니다.
+`Player`는 `IPassiveHost`를 명시적으로 구현해 패시브 전용 메서드가 `Player`의 공개 API에 노출되지 않도록 막았습니다.
 
-```csharp
+```cs
 // Character/Player/Passive/IPassiveHost.cs
 public interface IPassiveHost
 {
@@ -214,9 +202,9 @@ PassiveData IPassiveHost.GetPassiveData(string passiveId) => tables.GetPassive(p
 void IPassiveHost.SpawnAttackAtCenter(string attackId) => SpawnAttack(attackId, centerPos);
 ```
 
-이벤트 채널은 알리는 쪽과 듣는 쪽이 보는 타입이 다릅니다. 듣는 쪽은 이벤트만 있는 인터페이스를 받아서 알림을 보낼 수 없습니다.
+이벤트 채널도 발행 측과 구독 측이 참조하는 타입을 분리했습니다. 구독 측은 이벤트만 선언된 인터페이스를 받기 때문에 임의로 이벤트를 발생시킬 수 없습니다.
 
-```csharp
+```cs
 // Core/Channels/MonsterChannel.cs
 public interface IMonsterEvents
 {
@@ -230,13 +218,11 @@ public class MonsterChannel : IMonsterEvents
 }
 ```
 
----
-
 ### DIP — 의존성 역전
 
-일반 C# 클래스는 생성자로 인터페이스를 받습니다. 구체 타입을 고르고 조립하는 곳은 `GameBootstrap` 한 곳입니다.
+일반 C# 클래스는 생성자로 인터페이스를 주입받습니다. 구체 구현을 선택해 조립하는 코드는 `GameBootstrap` 한 곳에만 모아 두었습니다.
 
-```csharp
+```cs
 // Core/Bootstrap/GameBootstrap.cs
 var storage = new JsonFileSaveStorage(Path.Combine(Application.persistentDataPath, SaveConst.FolderName));
 var naming = new SaveSlotNaming(BuildFlavor.IsEditor, BuildFlavor.IsDemo);
@@ -248,9 +234,9 @@ Services.Register<IWallet>(wallet);
 Services.Get<ISaveService>().Register(wallet);
 ```
 
-`SaveService` 는 파일 시스템을 모릅니다. 저장 방식은 `ISaveStorage` 뒤에 있습니다.
+`SaveService` 역시 파일 시스템에 직접 의존하지 않고 `ISaveStorage`를 통해 저장 작업을 위임합니다.
 
-```csharp
+```cs
 // Core/Save/ISaveStorage.cs
 public interface ISaveStorage
 {
@@ -262,14 +248,12 @@ public interface ISaveStorage
 }
 ```
 
-전투 판정(`HitResolver`)도 카메라 · 콤보를 구체 클래스가 아닌 `ICameraShaker`, `IComboRecorder` 로 받습니다.
-
----
+전투 판정(`HitResolver`)도 카메라 흔들림이나 콤보 기록기를 구체 클래스 대신 `ICameraShaker`, `IComboRecorder`로 받도록 처리했습니다.
 
 ## 사용한 디자인 패턴
 
 | 패턴 | 적용 위치 |
-|---|---|
+| --- | --- |
 | [Composition Root + Service Locator](#composition-root--service-locator) | `GameBootstrap`, `Services` |
 | [Object Pool](#object-pool) | `ObjectPool`, `WorldUIPool` |
 | [MVP](#mvp) | `HudPresenter` → 영역별 Presenter / `UI*View` |
@@ -280,9 +264,9 @@ public interface ISaveStorage
 
 ### Composition Root + Service Locator
 
-`GameBootstrap` 은 첫 씬이 로드되기 전에 스스로 만들어져 서비스를 조립합니다. 씬에 배치할 필요가 없습니다.
+`GameBootstrap`은 첫 씬이 로드되기 전에 자동으로 생성되어 필요한 서비스를 조립합니다. 별도로 씬에 배치할 필요가 없습니다.
 
-```csharp
+```cs
 // Core/Bootstrap/GameBootstrap.cs
 [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
 private static void Initialize()
@@ -295,13 +279,14 @@ private static void Initialize()
 }
 ```
 
-`Services` 는 타입 → 인스턴스 사전입니다(51줄). 쓰는 규칙은 둘입니다.
+`Services`는 타입을 키로 인스턴스를 보관하는 51줄짜리 딕셔너리입니다. 사용 기준은 간단합니다.
 
-- **일반 C# 클래스**는 생성자로 받습니다. `Services` 를 직접 부르지 않습니다.
-- **Unity 가 만드는 오브젝트**(씬 · 프리팹의 MonoBehaviour)는 생성자를 쓸 수 없어 `Services` 에서 꺼냅니다.
-  씬에 딸린 서비스는 `Awake` 에서 등록하고 `OnDestroy` 에서 해제합니다.
+- 일반 C# 클래스는 생성자로 의존성을 주입받고 `Services`를 직접 참조하지 않습니다.
+- 씬이나 프리팹의 `MonoBehaviour`처럼 생성자 주입이 불가능한 객체만 `Services`에서 꺼내 씁니다.
 
-```csharp
+씬에 종속된 서비스는 `Awake`에서 등록하고 `OnDestroy`에서 해제합니다.
+
+```cs
 // UI/Common/UICanvas.cs (Battle 씬의 HUD)
 private void Awake()     { ... Services.Register<IHud>(this); }
 private void OnDestroy() { ... Services.Unregister<IHud>(this); }
@@ -316,10 +301,9 @@ public static void Unregister<T>(T service) where T : class
 
 ### Object Pool
 
-이펙트 · 투사체 · 캐릭터는 `IObjectPool` 로, HP 바 · 말풍선 · 상호작용 UI 는 `IWorldUIPool` 로 꺼냅니다.
-풀에 넣을 프리팹 목록은 에디터에서 ScriptableObject(`PoolPrefabCatalog`)에 미리 모아 둡니다.
+이펙트, 투사체, 캐릭터는 `IObjectPool`에서, HP 바나 말풍선 같은 월드 UI는 `IWorldUIPool`에서 재사용합니다. 풀에 등록할 프리팹 목록은 에디터 단계에서 `PoolPrefabCatalog`(ScriptableObject)에 미리 캐싱해 둡니다.
 
-```csharp
+```cs
 // Core/Pool/ObjectPool.cs
 public GameObject Spawn(string id, Vector3 position)
 {
@@ -336,10 +320,9 @@ public GameObject Spawn(string id, Vector3 position)
 
 ### MVP
 
-HUD 는 View(`MonoBehaviour`, 그리기만 함)와 Presenter(일반 클래스, 이벤트를 듣고 View 를 고침)로 나눕니다.
-`HudPresenter` 는 영역별 Presenter 6개를 만들고 정리만 합니다. 다시 그리라고 부르는 `Refresh*` 호출이 없습니다.
+HUD는 화면 그리기만 담당하는 View(`MonoBehaviour`)와 이벤트를 구독해 View를 갱신하는 Presenter(일반 C# 클래스)로 분리했습니다. `HudPresenter`는 하위 영역 Presenter 6개의 생성과 해제만 관리하며, 외부에서 일일이 `Refresh*`를 호출할 필요가 없도록 이벤트 기반으로 동작합니다.
 
-```csharp
+```cs
 // UI/Hud/ComboPresenter.cs
 public class ComboPresenter : IDisposable
 {
@@ -361,9 +344,9 @@ public class ComboPresenter : IDisposable
 
 ### Observer
 
-몬스터 사망 · 골드 · 획득 · 지역 이동 · 보스 체력은 채널로 알립니다. 알리는 쪽은 누가 듣는지 모릅니다.
+몬스터 사망, 골드 획득, 지역 이동, 보스 체력 변동 등은 채널을 통해 전파합니다. 발행하는 쪽은 구독자를 알 필요가 없습니다.
 
-```csharp
+```cs
 // Core/Bootstrap/GameBootstrap.cs — 알리는 쪽은 구체 타입을, 받는 쪽은 인터페이스를 쓴다
 RegisterChannel<GoldChannel, IGoldEvents>(new GoldChannel());
 RegisterChannel<MonsterChannel, IMonsterEvents>(new MonsterChannel());
@@ -380,21 +363,20 @@ public Wallet(GoldChannel channel, IMonsterEvents monsters)
 
 ### Strategy
 
-바뀌는 동작을 객체로 빼고, 실행하는 쪽은 공통 타입으로만 다룹니다.
+상황에 따라 달라지는 로직은 별도 객체로 분리하고, 실행 측에서는 공통 타입만 참조합니다.
 
-| 공통 타입 | 구현 | 실행하는 쪽 |
-|---|---|---|
-| `PlayerSkill` | 15 | `Player` (쿨타임 · 아머 · 복구) |
-| `MonsterPattern` | 12 | `Monster` + `MonsterPatternBook` (패턴 선택 · 쿨타임) |
+| 공통 타입 | 구현 수 | 실행 측 |
+| --- | --- | --- |
+| `PlayerSkill` | 15 | `Player` (쿨타임, 아머, 복구) |
+| `MonsterPattern` | 12 | `Monster` + `MonsterPatternBook` (패턴 선택, 쿨타임) |
 | `IRoomProduction` | 12 | `Room` (트리거 번호로 선택) |
-| `IDialogueEvent` | 2 | `DialogueEventRunner` (대사의 `endEvent` 로 선택) |
+| `IDialogueEvent` | 2 | `DialogueEventRunner` (대사 데이터의 `endEvent`로 선택) |
 
 ### Template Method
 
-부모가 흐름을 정하고, 자식은 빈칸만 채웁니다.
-`Monster` 는 생명주기 · AI · 피격을 모두 처리하고, 몬스터 종류마다 다른 것은 패턴 목록뿐입니다.
+전체 생명주기와 기본 흐름은 부모 클래스가 잡고, 달라지는 부분만 하위 클래스에서 구현하도록 했습니다. 예를 들어 `Monster`가 AI와 피격, 생명주기를 전부 처리하고 개별 몬스터 클래스는 사용할 패턴 목록만 반환합니다.
 
-```csharp
+```cs
 // Character/Monster/Monster.cs
 protected abstract MonsterPattern[] CreatePatterns();
 
@@ -414,16 +396,16 @@ protected override MonsterPattern[] CreatePatterns() => new MonsterPattern[]
 };
 ```
 
-`Player.CreateSkills` (캐릭터별 스킬 목록)와 `PlayerPassiveBase` (빈 훅 5개, 필요한 것만 override)도 같은 방식입니다.
+캐릭터별 스킬을 구성하는 `Player.CreateSkills`나 빈 훅 5개 중 필요한 것만 override하는 `PlayerPassiveBase`도 같은 구조입니다.
 
 ### Facade
 
-복잡한 하위 구조 앞에 쓰기 쉬운 창구 하나를 둡니다.
+내부 구조가 복잡한 영역 앞에는 단순한 진입점을 하나 두었습니다.
 
-- **`ISaveService`**: `Save()` · `Load(slot)` · `NewGame(slot)` 만 부르면, 안에서 파일 저장(`ISaveStorage`) · 슬롯 이름(`SaveSlotNaming`) · 버전 변환(`SaveMigrator`) · 참여자 호출을 처리합니다.
-- **`Room.Stage`**: 방 연출이 방에 닿는 유일한 창구입니다. `Room` 안의 중첩 클래스라 방의 `private` 필드를 연출 클래스에 공개하지 않고 넘깁니다.
+- **`ISaveService`**: 외부에서 `Save()`, `Load(slot)`, `NewGame(slot)`만 호출하면 내부에서 파일 저장(`ISaveStorage`), 슬롯 네이밍(`SaveSlotNaming`), 버전 마이그레이션(`SaveMigrator`), 각 참여자 호출을 순서대로 처리합니다.
+- **`Room.Stage`**: 방 연출 코드가 `Room` 내부 상태에 접근할 때 거치는 전용 클래스입니다. `Room` 안의 중첩 클래스로 만들어 `private` 필드를 외부에 직접 열지 않고 필요한 것만 전달합니다.
 
-```csharp
+```cs
 // World/Room/Room.Stage.cs
 public partial class Room
 {
@@ -442,32 +424,28 @@ public partial class Room
 }
 ```
 
----
-
-## 유니티 구동 순서에 따른 설계
+## 유니티 실행 순서에 맞춘 설계
 
 ### 실행 흐름
 
-| 시점 | 하는 일 | 코드 |
-|---|---|---|
-| `BeforeSceneLoad` | 서비스 조립, 예외 수집기 등록 | `GameBootstrap.Initialize`, `ExceptionReporter` |
-| `AfterSceneLoad` | 레터박스 생성 | `LetterboxManager` |
-| 씬 `Awake` | 씬 서비스 등록, 참조 확보 | `RoomManager`, `UICanvas`, `FollowCamera` |
-| `OnEnable` | 이벤트 구독, 풀 재사용 초기화 | `Character`, `Monster`, `Npc`, `FollowCamera` |
-| `Start` | 다른 오브젝트에 기대는 초기화 | `RoomManager`, `UICanvas`, `GameBootstrap` |
+| 시점 | 처리 내용 | 관련 코드 |
+| --- | --- | --- |
+| `BeforeSceneLoad` | 서비스 조립, 레터박스 컴포넌트 부착, 예외 수집기 등록 | `GameBootstrap.Initialize`, `LetterboxManager`, `ExceptionReporter` |
+| 씬 `Awake` | 씬 서비스 등록, 컴포넌트 참조 확보 | `RoomManager`, `UICanvas`, `FollowCamera` |
+| `OnEnable` | 이벤트 구독, 풀 재사용 시 상태 초기화 | `Character`, `Monster`, `Npc`, `FollowCamera` |
+| `Start` | 다른 오브젝트 초기화 이후 실행할 로직 | `RoomManager`, `UICanvas`, `GameBootstrap` |
 | `Update` / `FixedUpdate` / `LateUpdate` | 입력·버프 / 물리 / 카메라 | `Character`, `FollowCamera`, `DashAfterImage` |
-| 씬 전환 | 페이드 → 정리 → 로드 → 페이드 | `SceneLoader.LoadAsync` |
-| `OnDisable` / `OnDestroy` | 구독 해제, 서비스 해제, 토큰 취소 | `Character`, `RoomManager`, `UICanvas` |
-| 포커스 잃음 / 종료 | 설정을 디스크에 기록 | `GameBootstrap` |
+| 씬 전환 | 페이드 아웃 → 상태 정리 → 씬 로드 → 페이드 인 | `SceneLoader.LoadAsync` |
+| `OnDisable` / `OnDestroy` | 구독 해제, 서비스 해제, 취소 토큰 취소 | `Character`, `RoomManager`, `UICanvas` |
+| 포커스 이탈 / 종료 | 설정값을 디스크에 저장 | `GameBootstrap` |
 
 ### 첫 씬보다 먼저: BeforeSceneLoad
 
-`GameBootstrap` 은 첫 씬의 `Awake` 보다 먼저 만들어집니다([Composition Root](#composition-root--service-locator)).
-그래서 씬의 어떤 오브젝트든 `Awake` 에서 서비스를 꺼낼 수 있습니다.
+`GameBootstrap`이 첫 씬의 `Awake`보다 먼저 실행되기 때문에, 씬 안의 오브젝트들은 `Awake` 시점부터 안전하게 서비스를 꺼내 쓸 수 있습니다.
 
-`Compose` 는 의존하는 쪽이 뒤에 오도록 순서를 정했습니다.
+`Compose` 내부에서는 의존하는 서비스가 항상 뒤에 초기화되도록 순서를 고정했습니다.
 
-```csharp
+```cs
 // Core/Bootstrap/GameBootstrap.cs
 private void Compose()
 {
@@ -493,20 +471,20 @@ private void ComposeData()
 }
 ```
 
-세이브 참여자는 등록 순서대로 불립니다. 처음 스킬을 넣는 `StartingLoadout` 은 스킬 · 유물 참여자가 자기 섹션을 읽은 뒤에 돌아야 하므로 마지막에 등록합니다.
+세이브 참여자 역시 등록된 순서대로 호출됩니다. 기본 스킬과 유물을 지급하는 `StartingLoadout`은 기존 스킬·유물 데이터를 먼저 읽은 뒤에 실행돼야 해서 가장 마지막에 등록했습니다.
 
-```csharp
+```cs
 // 안내 기록 · 보스 집계 · 늘어난 포션 수 · 처음 스킬과 유물 슬롯 (스킬 · 유물보다 뒤에 등록)
 Services.Get<ISaveService>().Register(playRecord);
 Services.Get<ISaveService>().Register(potions);
 Services.Get<ISaveService>().Register(new StartingLoadout(skillProgression, relics));
 ```
 
-### Start 로 미루는 것
+### Start로 미루는 작업
 
-`AudioMixer.SetFloat` 은 첫 씬이 뜨기 전에 부르면 반영되지 않습니다. 저장된 볼륨은 `Start` 에서 적용합니다.
+`AudioMixer.SetFloat`은 첫 씬이 로드되기 전에 호출하면 값이 반영되지 않습니다. 그래서 저장된 볼륨 적용은 `Start`로 미뤘습니다.
 
-```csharp
+```cs
 // Core/Bootstrap/GameBootstrap.cs
 private void Start()
 {
@@ -515,17 +493,17 @@ private void Start()
 }
 ```
 
-`LetterboxManager` 는 `AfterSceneLoad` 에 만들어지고, `Camera.allCameras` 를 매 프레임 검사해 16:9 영역을 적용합니다. 씬 전환이나 카메라가 켜지는 시점을 따로 추적하지 않습니다.
+`LetterboxManager`는 `GameBootstrap`이 자기 오브젝트에 붙이며 매 프레임 `Camera.allCameras`를 검사해 16:9 영역을 적용합니다. 덕분에 씬 전환이나 카메라 활성 시점을 별도로 추적할 필요가 없습니다.
 
 ### 씬 오브젝트: Awake / OnEnable / Start
 
-| 단계 | 하는 일 |
-|---|---|
-| `Awake` | 자기 컴포넌트 · 서비스 참조를 잡고, 자기를 서비스로 등록한다 |
-| `OnEnable` / `OnDisable` | 이벤트를 구독하고 해제한다 |
-| `Start` | 다른 오브젝트가 `Awake` 에서 준비한 것을 쓴다 |
+| 단계 | 역할 |
+| --- | --- |
+| `Awake` | 자신의 컴포넌트와 서비스 참조를 확보하고, 자신을 서비스로 등록 |
+| `OnEnable` / `OnDisable` | 이벤트 구독 및 해제 |
+| `Start` | 다른 오브젝트가 `Awake`에서 등록해 둔 서비스 사용 |
 
-```csharp
+```cs
 // World/Room/RoomManager.cs
 private void Awake()
 {
@@ -560,7 +538,7 @@ private void OnDestroy()
 }
 ```
 
-```csharp
+```cs
 // World/Camera/FollowCamera.cs
 private void Awake()
 {
@@ -574,13 +552,13 @@ private void OnDisable() { party.CurrentChanged -= OnCurrentChanged; CancelZoom(
 private void LateUpdate() => TrackTarget();   // 캐릭터가 이번 프레임에 움직인 뒤 따라간다
 ```
 
-`UICanvas` 도 같습니다. `Awake` 에서 `IHud` 를 등록하고, `Start` 에서 HUD 를 만들어 Presenter 를 연결합니다.
+`UICanvas`도 같은 패턴으로 `Awake`에서 `IHud`를 등록하고, `Start`에서 HUD와 Presenter를 연결합니다.
 
-### 풀 오브젝트: OnEnable 이 초기화
+### 풀 오브젝트: OnEnable에서 초기화
 
-`Awake` 는 오브젝트당 한 번만 불립니다. 풀에서 다시 꺼낼 때마다 되돌려야 하는 상태는 `OnEnable` 에서 초기화합니다.
+`Awake`는 오브젝트 생애 동안 한 번만 실행됩니다. 풀에서 다시 꺼낼 때마다 초기화해야 하는 값은 모두 `OnEnable`에 두었습니다.
 
-```csharp
+```cs
 // Character/Character.cs
 protected virtual void OnEnable()
 {
@@ -602,7 +580,7 @@ protected virtual void OnDisable()
 }
 ```
 
-```csharp
+```cs
 // Character/Monster/Monster.cs
 protected override void OnEnable()
 {
@@ -614,15 +592,14 @@ protected override void OnEnable()
 }
 ```
 
-`Npc` 는 `OnEnable` / `OnDisable` 에서 `NpcDirectory` 에 자기를 넣고 뺍니다. 대화는 이 목록에서 말하는 사람을 찾습니다.
+`Npc`는 `OnEnable`/`OnDisable` 시점에 `NpcDirectory`에 자신을 등록하고 제거하며, 대화 시스템은 이 목록을 기준으로 화자를 찾습니다.
 
-### 같은 프레임 안의 순서
+### 같은 프레임 안의 실행 순서
 
-- `Character.FixedUpdate` 는 낙하 속도 제한 → 충돌 검사 → 파생 클래스 처리(`FixedTick`) → 지면 고정 순서로 돕니다.
-  파생 클래스가 `FixedUpdate` 를 override 하지 않고 `FixedTick` 을 쓰게 해서 순서를 고정했습니다.
-- 대시 잔상은 무기 스프라이트가 `LateUpdate` 에서 바뀐 뒤에 찍어야 같은 프레임의 모습이 됩니다. 실행 순서를 늦춥니다.
+- `Character.FixedUpdate`는 낙하 속도 제한 → 충돌 검사 → 파생 클래스 처리(`FixedTick`) → 지면 고정 순서로 진행됩니다. 하위 클래스가 `FixedUpdate`를 직접 덮어쓰지 않고 `FixedTick`만 구현하게 해 순서를 보장했습니다.
+- 대시 잔상은 무기 스프라이트가 `LateUpdate`에서 갱신된 뒤에 찍혀야 현재 프레임 모습과 어긋나지 않습니다. `[DefaultExecutionOrder(100)]`으로 실행 순서를 늦춰 두었습니다.
 
-```csharp
+```cs
 // Character/Player/Parts/DashAfterImage.cs
 // 무기 스프라이트는 WeaponSpriteSync 의 LateUpdate 이후에 읽어야 같은 프레임이 되므로 실행 순서를 늦춘다.
 [DefaultExecutionOrder(100)]
@@ -631,7 +608,7 @@ public class DashAfterImage : MonoBehaviour
 
 ### 씬 전환
 
-```csharp
+```cs
 // Core/Scenes/SceneLoader.cs
 public async UniTask LoadAsync(string sceneName)
 {
@@ -653,12 +630,12 @@ public async UniTask LoadAsync(string sceneName)
 }
 ```
 
-`Unloading` 은 화면이 어두워진 뒤, 이전 씬의 `OnDestroy` 보다 먼저 불립니다. 이 시점에 씬에 묶인 상태를 정리합니다.
+`Unloading` 이벤트는 화면이 페이드 아웃된 뒤 이전 씬의 `OnDestroy`보다 먼저 호출됩니다. 이때 씬에 묶여 있던 상태를 한 번에 정리합니다.
 
-- `GameFlow.ClearAll`: 정지를 요청한 팝업이 씬과 함께 사라져 풀지 못한 요청을 지웁니다.
-- `ProductionFlow.EndScene`: 연출의 취소 토큰은 모두 씬 토큰에 연결되어 있어, 씬 토큰 하나를 취소하면 진행 중인 연출이 모두 멈춥니다.
+- `GameFlow.ClearAll`: 시간 정지를 요청한 팝업이 씬과 함께 사라지면서 해제되지 못한 요청을 비웁니다.
+- `ProductionFlow.EndScene`: 모든 연출용 취소 토큰이 씬 토큰에 연결되어 있어, 씬 토큰 하나만 취소하면 진행 중인 연출이 한꺼번에 중단됩니다.
 
-```csharp
+```cs
 // Core/Flow/ProductionFlow.cs
 public CancellationToken Restart()
 {
@@ -677,9 +654,9 @@ public void EndScene()
 }
 ```
 
-비동기 대기는 `Wait` 를 거칩니다. 취소되면 예외 대신 `false` 를 돌려주므로, 오브젝트가 꺼지거나 씬이 바뀌면 한 줄로 빠져나옵니다.
+비동기 대기는 `Wait` 유틸을 거칩니다. 취소 시 예외를 던지는 대신 `false`를 반환하므로, 오브젝트가 꺼지거나 씬이 바뀔 때 한 줄로 안전하게 빠져나갈 수 있습니다.
 
-```csharp
+```cs
 // Character/Parts/Wait.cs
 public static async UniTask<bool> Seconds(float seconds, CancellationToken ct)
 {
@@ -690,14 +667,13 @@ public static async UniTask<bool> Seconds(float seconds, CancellationToken ct)
 if (!await Wait.Seconds(0.3f, ct)) return;
 ```
 
-비동기 메서드는 두 가지로 씁니다. `async void` 는 쓰지 않습니다.
+비동기 메서드는 `async void` 없이 두 가지 형태만 사용합니다.
 
-- **이어서 기다릴 수 있는 작업**은 `UniTask` 를 돌려줍니다(방 연출 `IRoomProduction.Play`, 씬 로드, 페이드).
-- **기다리지 않고 시작만 하는 진입점**은 `async UniTaskVoid` 로 만들고 부르는 쪽에서 `.Forget()` 합니다.
-  Unity 메시지(`Start`, `OnEnable`)와 `override` 는 반환형을 바꿀 수 없으므로 한 줄로 넘깁니다.
-- MonoBehaviour 의 대기는 `destroyCancellationToken` 에 연결합니다. 오브젝트가 파괴되면 대기도 함께 끝납니다.
+- 후속 작업에서 `await`가 필요하면 `UniTask`를 반환합니다(예: `IRoomProduction.Play`, 씬 로드, 페이드).
+- 대기 없이 실행만 시작하는 진입점은 `async UniTaskVoid`로 선언하고 호출 측에서 `.Forget()`을 붙입니다. `Start`, `OnEnable` 같은 유니티 메시지나 `override` 메서드는 반환형을 바꿀 수 없어 한 줄로 위임합니다.
+- `MonoBehaviour` 내부 대기는 `destroyCancellationToken`에 연결해 오브젝트가 파괴될 때 함께 취소되도록 했습니다.
 
-```csharp
+```cs
 // World/Room/RoomManager.cs
 private void Start() => StartAsync().Forget();
 
@@ -713,11 +689,11 @@ private async UniTaskVoid GameOverCycle()
 }
 ```
 
-`UniTaskVoid` 안에서 난 예외는 `UniTaskScheduler.UnobservedTaskException` 으로 모이고, `ExceptionReporter` 가 이를 받아 기록합니다.
+`UniTaskVoid` 내부에서 발생한 예외는 `UniTaskScheduler.UnobservedTaskException`으로 모아 `ExceptionReporter`가 기록합니다.
 
-### 종료
+### 종료 처리
 
-```csharp
+```cs
 // Core/Bootstrap/GameBootstrap.cs
 private void OnApplicationFocus(bool hasFocus)
 {
@@ -736,22 +712,20 @@ private void OnDestroy()
 }
 ```
 
----
+## 데이터 로딩 방식
 
-## 데이터 불러오는 방식
-
-| 종류 | 위치 | 읽는 곳 | 시점 |
-|---|---|---|---|
-| 정적 테이블 | `Resources/JsonFolder/*.json` (21개) | `GameTables` | 부트스트랩, 한 번 |
-| 에셋 카탈로그 | `Resources/Catalog/*` (ScriptableObject) | `GameBootstrap` | 부트스트랩, 한 번 |
-| 세이브 | `Application.persistentDataPath/Save/` | `SaveService` | 슬롯을 고를 때 |
-| 설정 | `PlayerPrefs` | `AudioOptions` · `VideoOptions` · `GameplayOptions`, `KeyBindingService` | 부트스트랩 |
+| 종류 | 경로 | 담당 클래스 | 로딩 시점 |
+| --- | --- | --- | --- |
+| 정적 테이블 | `Resources/JsonFolder/*.json` (21개) | `GameTables` | 부트스트랩 시 1회 |
+| 에셋 카탈로그 | `Resources/Catalog/*` (ScriptableObject) | `GameBootstrap` | 부트스트랩 시 1회 |
+| 세이브 | `Application.persistentDataPath/Save/` | `SaveService` | 슬롯 선택 시 |
+| 설정 | `PlayerPrefs` | `AudioOptions`, `VideoOptions`, `GameplayOptions`, `KeyBindingService` | 부트스트랩 시 |
 
 ### 정적 테이블: GameTables
 
-JSON 을 `JsonUtility` 로 읽고, 생성자에서 id 사전을 만듭니다. 이후에는 읽기만 합니다.
+JSON을 `JsonUtility`로 파싱한 뒤 생성자에서 ID 기반 딕셔너리를 구성하고, 이후에는 읽기 전용으로 사용합니다.
 
-```csharp
+```cs
 // Core/Data/GameTables.cs
 public GameTables()
 {
@@ -780,11 +754,11 @@ public AttackData GetAttack(string id) => Get(attackById, id);
 public IReadOnlyList<DialogueChoiceData> GetChoices(string npcId) => ...;
 ```
 
-- 조회는 `Get*` 메서드로만 합니다. 리스트를 `Find` 로 훑지 않습니다.
-- 한 셀에 여러 값이 든 칸(`"a;b;c"`)은 문자열로 두고, 쓰는 곳에서 `TableParse.Split` 으로 나눕니다.
-- 해석 비용이 있는 줄은 해석한 결과를 캐시합니다. 같은 종류의 몬스터는 `MonsterProfile` 하나를 같이 씁니다.
+- 모든 조회는 `Get*` 메서드를 통하며 리스트에 `Find`를 돌려 선형 탐색하지 않습니다.
+- `"a;b;c"`처럼 한 셀에 여러 값이 들어가는 필드는 문자열 그대로 보관하고 사용하는 쪽에서 `TableParse.Split`으로 파싱합니다.
+- 파싱 비용이 드는 데이터는 결과를 캐싱합니다. 같은 종류의 몬스터는 `MonsterProfile` 인스턴스 하나를 공유합니다.
 
-```csharp
+```cs
 // Character/Monster/MonsterProfile.cs
 public MonsterProfile Get(string id)
 {
@@ -800,12 +774,11 @@ public MonsterProfile Get(string id)
 
 ### 에셋 카탈로그: ScriptableObject
 
-풀에 넣을 프리팹(`PoolPrefabCatalog`), 효과음 · 배경음(`SoundCatalog`), 무기 스킨(`WeaponSkinCatalog`)은 ScriptableObject 에 목록으로 둡니다.
-목록은 에디터에서 인스펙터 우클릭(Cache Prefabs, Cache Sounds)으로 채워 두고, 실행 중에는 폴더를 훑지 않습니다.
+풀 프리팹(`PoolPrefabCatalog`), 사운드(`SoundCatalog`), 무기 스킨(`WeaponSkinCatalog`) 목록은 `ScriptableObject`로 관리합니다. 에디터 인스펙터의 우클릭 메뉴(Cache Prefabs, Cache Sounds)로 미리 채워 두고 런타임에는 폴더를 탐색하지 않습니다.
 
-카탈로그를 찾지 못하면 에러를 남기고 빈 구현으로 대신해 게임은 계속 돕니다.
+만약 카탈로그를 찾지 못하면 에러 로그를 남긴 뒤 Null Object 구현으로 대체해 게임 진행이 멈추지 않도록 했습니다.
 
-```csharp
+```cs
 // Core/Bootstrap/GameBootstrap.cs
 var catalog = Resources.Load<SoundCatalog>(SoundCatalog.ResourcePath);
 if (!catalog)
@@ -820,9 +793,9 @@ Services.Register<ISoundPlayer>(new SoundPlayer(catalog, sfxHost));
 
 ### 세이브: SaveService
 
-슬롯을 고르면 `GameSession` 이 세이브를 읽거나 새로 만든 뒤 전투 씬으로 넘어갑니다.
+슬롯을 선택하면 `GameSession`이 기존 세이브를 불러오거나 새 게임을 생성한 뒤 전투 씬으로 넘어갑니다.
 
-```csharp
+```cs
 // Core/Scenes/GameSession.cs
 private void Load()
 {
@@ -839,9 +812,9 @@ private void Load()
 }
 ```
 
-`SaveService` 는 세이브 내용을 모릅니다. 각 시스템이 `ISaveParticipant` 로 자기 섹션만 읽고 씁니다.
+`SaveService` 자체는 세이브 데이터의 세부 구조를 알지 못합니다. 각 시스템이 `ISaveParticipant`를 통해 자신의 섹션만 처리합니다.
 
-```csharp
+```cs
 // Core/Save/ISaveParticipant.cs
 public interface ISaveParticipant
 {
@@ -863,9 +836,9 @@ public bool Load(int slot)
 }
 ```
 
-**파일 쓰기**는 임시 파일에 먼저 쓰고 교체합니다. 쓰는 도중 꺼져도 원본이 남고, 원본이 깨졌으면 직전 저장본(`.bak`)으로 읽습니다.
+**파일 쓰기**는 임시 파일에 먼저 기록한 뒤 원본과 교체하는 방식으로 처리합니다. 저장 도중 앱이 종료돼도 원본이 손상되지 않고, 원본이 깨졌을 때는 직전 백업(`.bak`)으로 복구를 시도합니다.
 
-```csharp
+```cs
 // Core/Save/JsonFileSaveStorage.cs
 File.WriteAllText(tempPath, json, Utf8NoBom);
 
@@ -884,9 +857,9 @@ public bool TryRead<T>(string name, out T data)
 }
 ```
 
-**버전 변환**: 세이브 구조가 바뀌면 `ISaveMigration` 을 하나 추가합니다. 읽을 때 현재 버전까지 차례로 올립니다.
+**버전 마이그레이션:** 세이브 스키마가 바뀌면 `ISaveMigration` 구현체를 추가합니다. 로드 시 현재 버전까지 단계적으로 변환합니다.
 
-```csharp
+```cs
 // Core/Save/SaveMigrator.cs
 public void Migrate(SaveData data)
 {
@@ -902,15 +875,14 @@ public void Migrate(SaveData data)
 }
 ```
 
-- `JsonUtility` 는 `Dictionary` 를 직렬화하지 못합니다. 세이브의 목록(`progress.players`, `relics.owned` 등)은 `List` 로 둡니다. 항목이 3~20개라 선형 탐색으로 충분합니다.
-- 방 기록은 로드할 때마다 씬에 배치된 오브젝트와 개수를 맞춥니다(`Room.InfoSetting`). 방에 상자를 더 놓아도 이미 있는 세이브를 그대로 읽습니다.
+- `JsonUtility`가 `Dictionary` 직렬화를 지원하지 않아 `progress.players`, `relics.owned` 같은 컬렉션은 `List`로 저장합니다. 항목 수가 3~20개 수준이라 선형 탐색으로도 부담이 없습니다.
+- 방 상태 기록은 로드할 때마다 씬에 배치된 오브젝트 개수에 맞춰 보정합니다(`Room.InfoSetting`). 업데이트로 방에 상자가 추가되더라도 기존 세이브가 깨지지 않습니다.
 
 ### 설정: PlayerPrefs
 
-키 설정 · 볼륨 · 해상도 · 언어는 슬롯과 상관없이 기기에 적용되므로 세이브와 따로 `PlayerPrefs` 에 둡니다.
-설정 하나는 `Setting<T>` 이고 키 · 기본값 · 현재값을 함께 가집니다.
+키 설정, 볼륨, 해상도, 언어는 슬롯과 무관한 기기별 값이므로 세이브 파일과 분리해 `PlayerPrefs`에 저장합니다. 각 항목은 `Setting<T>`로 감싸 키, 기본값, 현재값을 함께 관리합니다.
 
-```csharp
+```cs
 // Core/Settings/Setting.cs
 public T Value
 {
@@ -929,10 +901,10 @@ public T Value
 }
 ```
 
-- 해상도는 가로 · 세로를 한 값(`Vector2Int`)으로 다룹니다. 한쪽만 바뀐 중간 상태가 적용되지 않습니다.
-- 설정 묶음(`OptionsGroup`)은 불러온 뒤 `Changed` 를 한 번 알립니다. 적용하는 쪽(`VideoOptionsApplier` 등)은 `Load` 전에 구독해 두어 초기값을 반영합니다.
+- 해상도는 가로와 세로를 `Vector2Int` 하나로 묶어 다룹니다. 한쪽 값만 바뀐 중간 상태가 적용되는 일을 막기 위해서입니다.
+- `OptionsGroup`은 값을 불러온 뒤 `Changed` 이벤트를 한 번 발생시킵니다. `VideoOptionsApplier` 같은 적용 클래스는 `Load` 호출 전에 미리 구독해 두어 초기값이 바로 반영되게 했습니다.
 
-```csharp
+```cs
 // Core/Bootstrap/GameBootstrap.cs
 // 적용하는 쪽이 먼저 구독해야 Load 의 Changed 로 초기값이 반영된다
 videoApplier = new VideoOptionsApplier(video);
