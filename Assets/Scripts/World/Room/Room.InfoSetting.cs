@@ -493,7 +493,7 @@ public partial class Room
                 {
                     roomInfo.skillAndPassive[idx].alreadyGet = true;
                     Rewards.Skill(roomInfo.skillAndPassive[idx].id);
-                    FirstPickupGuide.Skill(ProductionStage);
+                    FirstPickupGuide.Skill(ProductionStage).Forget();
                     Services.Get<ISaveService>().Save();
                 });
             }
@@ -553,7 +553,7 @@ public partial class Room
                     attributeList[idx].ReduceInteractionObject();
                     attributeList[idx].SpawnEffect(ConstValues.GetAttributeEffect, attributeList[idx].transform.position);
                     Rewards.AttributePoint(roomInfo.attributePoint[idx].count);
-                    FirstPickupGuide.AttributePoint(ProductionStage);
+                    FirstPickupGuide.AttributePoint(ProductionStage).Forget();
                     Services.Get<ISaveService>().Save();
                 });
             }
@@ -583,7 +583,7 @@ public partial class Room
                     potionList[idx].ReduceInteractionObject();
                     potionList[idx].SpawnEffect(ConstValues.GetPotionEffect, potionList[idx].transform.position);
                     Rewards.Potion();
-                    FirstPickupGuide.Potion(ProductionStage);
+                    FirstPickupGuide.Potion(ProductionStage).Forget();
                     Services.Get<ISaveService>().Save();
                 });
             }
@@ -651,7 +651,7 @@ public partial class Room
                     relicList[idx].ReduceInteractionObject();
                     relicList[idx].SpawnEffect(ConstValues.GetRelicEffect, relicList[idx].transform.position);
                     Rewards.Relic(roomInfo.relic[idx].id);
-                    FirstPickupGuide.Relic(ProductionStage);
+                    FirstPickupGuide.Relic(ProductionStage).Forget();
                     Services.Get<ISaveService>().Save();
                 });
             }
@@ -684,7 +684,7 @@ public partial class Room
             elevators[i].SetSaveAction(() =>
             {
                 roomInfo.elevators[idx].idx = elevators[idx].TargetIdx;
-                elevators[idx].MovingStop();
+                elevators[idx].MovingStop().Forget();
             });
         }
     }
@@ -706,7 +706,7 @@ public partial class Room
             {
                 lockDoors[i].SetOpenProduct(() =>
                 {
-                    OpenDoor(idx, lockDoors[idx].KeyId, () => lockDoors[idx].OpenAction());
+                    OpenDoor(idx, lockDoors[idx].KeyId, () => lockDoors[idx].OpenAction()).Forget();
                 });
                 lockDoors[i].SetOpenAction(() =>
                 {
@@ -718,7 +718,7 @@ public partial class Room
                     // 열쇠가 없는 경우
                     else
                     {
-                        lockDoors[idx].LockMessage();
+                        lockDoors[idx].LockMessage().Forget();
                     }
                 });
                 lockDoors[i].SetInteractionAction();

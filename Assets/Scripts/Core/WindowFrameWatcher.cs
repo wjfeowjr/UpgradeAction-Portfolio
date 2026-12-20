@@ -7,24 +7,9 @@ using System.Runtime.InteropServices;
 // 창모드에서 창 테두리에 마우스를 올렸을 때 크기 조절 커서(↔)가 표시되도록 하는 매니저
 // 유니티 플레이어는 WM_SETCURSOR 메시지를 가로채 테두리 위에서도 게임 커서를 강제하므로,
 // WndProc을 서브클래싱해서 비클라이언트 영역(테두리, 제목줄)의 커서 처리만 OS 기본 동작으로 돌려준다.
-// 씬에 배치할 필요 없이 게임 시작 시 자동 생성된다.
+// GameBootstrap 이 자기 오브젝트에 붙인다 (Windows 스탠드얼론 빌드에서만 동작한다).
 public class WindowFrameWatcher : MonoBehaviour
 {
-    private static WindowFrameWatcher instance;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void Bootstrap()
-    {
-#if !UNITY_EDITOR && UNITY_STANDALONE_WIN
-        if (instance)
-            return;
-
-        var go = new GameObject("WindowFrameWatcher");
-        instance = go.AddComponent<WindowFrameWatcher>();
-        DontDestroyOnLoad(go);
-#endif
-    }
-
 #if !UNITY_EDITOR && UNITY_STANDALONE_WIN
     private const int  GWLP_WNDPROC = -4;
     private const uint WM_SETCURSOR = 0x0020;

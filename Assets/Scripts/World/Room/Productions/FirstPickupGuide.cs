@@ -11,7 +11,7 @@ public static class FirstPickupGuide
 
     private static Player CurPlayer => Services.Get<IPlayerParty>().Current;
 
-    public static async void Skill(Room.Stage stage)
+    public static async UniTaskVoid Skill(Room.Stage stage)
     {
         if (!Services.Get<IPlayRecord>().HasSeen(EFirstGuide.GetSkill))
         {
@@ -28,7 +28,7 @@ public static class FirstPickupGuide
         }
     }
 
-    public static async void AttributePoint(Room.Stage stage)
+    public static async UniTaskVoid AttributePoint(Room.Stage stage)
     {
         if (!Services.Get<IPlayRecord>().HasSeen(EFirstGuide.GetAttribute))
         {
@@ -46,7 +46,7 @@ public static class FirstPickupGuide
         }
     }
 
-    public static async void Potion(Room.Stage stage)
+    public static async UniTaskVoid Potion(Room.Stage stage)
     {
         string getMessage = stage.Talk(30217);
 
@@ -71,7 +71,7 @@ public static class FirstPickupGuide
         }
     }
 
-    public static async void Relic(Room.Stage stage)
+    public static async UniTaskVoid Relic(Room.Stage stage)
     {
         if (!Services.Get<IPlayRecord>().HasSeen(EFirstGuide.GetRelic))
         {

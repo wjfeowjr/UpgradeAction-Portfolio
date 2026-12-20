@@ -1,13 +1,10 @@
 // 조용히 죽는 예외를 드러내는 진단기
 //
-// 이 코드베이스는 async void 가 161 곳이고 try/catch 는 6 곳뿐이다.
-// async void 안에서 예외가 나면 그 메서드는 거기서 멈추지만 게임은 계속 돌아간다.
+// 기다리지 않고 시작한 비동기 작업(UniTaskVoid, Forget)에서 예외가 나면 그 작업만 멈추고 게임은 계속 돌아간다.
 // 몬스터가 안 나오거나 문이 안 열리는 식으로 나타나고, 재현이 어렵다.
+// 이런 예외를 모아 두고, 에디터 메뉴와 디버그 콘솔에서 볼 수 있게 한다. 게임 코드는 바꾸지 않고 관찰만 한다.
 //
-// 기존 코드를 바꾸지 않고 관찰만 한다. 무엇이 실제로 실패하는지 알아야
-// 어디를 UniTask + try/catch 로 바꿀지 정할 수 있다.
-//
-// 씬에 배치할 필요 없이 게임 시작 시 자동 등록된다(WindowFrameWatcher 와 같은 방식).
+// 씬에 배치할 필요 없이 게임 시작 시 자동 등록된다.
 
 using System;
 using System.Collections.Generic;
@@ -51,12 +48,11 @@ public static class ExceptionReporter
         installed = true;
 
         // 1) UniTask 가 관측하지 못한 예외
-        //    await 하지 않은 UniTask 에서 난 예외가 여기로 온다.
+        //    UniTaskVoid 와 Forget 한 UniTask 에서 난 예외가 여기로 온다.
         UniTaskScheduler.UnobservedTaskException += OnUnobserved;
 
         // 2) 유니티가 로그로 남기는 모든 예외
-        //    plain async void 의 예외는 SynchronizationContext 를 타고 여기로 온다.
-        //    UniTaskScheduler 로는 안 잡히므로 이쪽이 실질적인 그물이다.
+        //    Update 등 동기 코드의 예외, 플러그인이 남긴 예외가 여기로 온다.
         Application.logMessageReceived += OnLogMessage;
 
         // 인게임 디버그 콘솔(` 키)에서 조회할 수 있게 명령을 붙인다

@@ -76,7 +76,9 @@ public class RoomManager : MonoBehaviour, IRoomWorld
             keyBindings.BindingsChanged -= KeyboardSetting;
     }
 
-    public async void Start()
+    private void Start() => StartAsync().Forget();
+
+    private async UniTaskVoid StartAsync()
     {
         var players = Services.Get<IPlayerPool>();
         players.ResetForRun();
@@ -121,7 +123,7 @@ public class RoomManager : MonoBehaviour, IRoomWorld
         }
 
         // 세팅
-        GameOverCycle();
+        GameOverCycle().Forget();
 
         // 씬 불러오기의 페이드 인과 겹쳐도 끝까지 기다린다
         await Services.Get<IScreenFader>().FadeAsync(1f, 0f, 0.75f);
@@ -235,11 +237,11 @@ public class RoomManager : MonoBehaviour, IRoomWorld
         totalRoom.SpawnChecker();
     }
 
-    private async void GameOverCycle()
+    private async UniTaskVoid GameOverCycle()
     {
-        await UniTask.WaitUntil(() => Services.Get<IGameSession>().InGame && CurPlayer.IsDie);
+        await UniTask.WaitUntil(() => Services.Get<IGameSession>().InGame && CurPlayer.IsDie, cancellationToken: destroyCancellationToken);
         Production.ControlEnabled = false;
-        dieCancellation = new CancellationTokenSource();
+        dieCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
         if (!await Wait.Seconds(1.0f, dieCancellation.Token))
             return;
 

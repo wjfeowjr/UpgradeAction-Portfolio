@@ -14,12 +14,12 @@ public class LogoManager : MonoBehaviour
 
     private void Start()
     {
-        GameStart();
+        GameStart().Forget();
     }
 
-    private async void GameStart()
+    private async UniTaskVoid GameStart()
     {
-        startCancellation = new CancellationTokenSource();
+        startCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
         logoText.alpha = 0;
         
         float fadeTime = 2.5f;

@@ -1,8 +1,11 @@
-// 씬 전환: 화면을 어둡게 → 배경음 끄기 → 풀에서 꺼낸 것 거두기 → 씬 불러오기 → 밝게
+// 씬 전환: 화면을 어둡게 → 배경음 끄기 → 풀에서 꺼낸 것 · 씬의 트윈 거두기 → 씬 불러오기 → 밝게
 // 전환 중에 다시 부르면 무시한다 (버튼 연타로 씬이 두 번 불리는 것을 막는다).
 
 using System;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
+using DG.Tweening;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public interface ISceneLoader
@@ -54,6 +57,9 @@ public class SceneLoader : ISceneLoader
             foreach (var pool in pools)
                 pool.DespawnAll();
 
+            // 이 씬 오브젝트에 걸린 트윈은 씬과 함께 사라질 대상을 들고 있다 (일시정지 중인 것 포함)
+            KillSceneTweens(SceneManager.GetActiveScene());
+
             var loading = SceneManager.LoadSceneAsync(sceneName);
             await UniTask.WaitUntil(() => loading.isDone);
 
@@ -64,6 +70,24 @@ public class SceneLoader : ISceneLoader
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    private static void KillSceneTweens(Scene scene)
+    {
+        var tweens = DOTween.PlayingTweens() ?? new List<Tween>();
+        tweens.AddRange(DOTween.PausedTweens() ?? new List<Tween>());
+
+        foreach (var tween in tweens)
+        {
+            var go = tween.target switch
+            {
+                Component component => component ? component.gameObject : null,
+                GameObject gameObject => gameObject,
+                _ => null,
+            };
+            if (go && go.scene == scene)
+                tween.Kill();
         }
     }
 }

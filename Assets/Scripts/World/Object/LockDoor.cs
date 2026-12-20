@@ -51,7 +51,7 @@ public class LockDoor : InteractionController
     }
 
     // 잠겨있음
-    public async void LockMessage()
+    public async UniTaskVoid LockMessage()
     {
         string getMessage = string.Format(Services.Get<ILocalization>().GetTalk(30208), Services.Get<ILocalization>().GetItemTalk(keyId));
         await Services.Get<IPopupService>().WarnAsync(getMessage);

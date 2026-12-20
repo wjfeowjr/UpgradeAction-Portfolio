@@ -7,7 +7,7 @@ using Random = UnityEngine.Random;
 
 public class SavePointGuideProduction : IRoomProduction
 {
-    public async void Play(Room.Stage stage)
+    public async UniTask Play(Room.Stage stage)
     {
         Services.Get<IPlayerParty>().Current.ForceProduct();
         stage.RestartToken();

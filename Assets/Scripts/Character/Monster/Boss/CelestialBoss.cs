@@ -98,7 +98,7 @@ public abstract partial class CelestialBoss : Monster
             if (!await WaitAttack(chargeTime, ct))
                 return false;
 
-            faceReduction.PlayReduction();
+            faceReduction.PlayReduction().Forget();
             if (!await WaitAttack(reduceTime, ct))
                 return false;
 
@@ -117,7 +117,7 @@ public abstract partial class CelestialBoss : Monster
                 if (!await WaitAttack(reduceTime, ct))
                     return false;
                 if (i < count - 1)
-                    faceReduction.PlayReduction();
+                    faceReduction.PlayReduction().Forget();
                 if (!await WaitAttack(gapTime, ct))
                     return false;
             }

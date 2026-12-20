@@ -11,7 +11,7 @@ public class OpeningProduction : IRoomProduction
 
     private static Player CurPlayer => Services.Get<IPlayerParty>().Current;
 
-    public async void Play(Room.Stage stage)
+    public async UniTask Play(Room.Stage stage)
     {
         // 연출 시작 전 세팅
         stage.RestartToken();

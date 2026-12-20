@@ -61,7 +61,7 @@ public partial class Room
         // 소리 · 화면
         public void PlayBGM(string bgmName, bool immediately = false) => room.PlayBGM(bgmName, immediately);
         public void StopBGM() => room.StopBGM();
-        public void SetBgm(bool immediately) => room.SetBgm(immediately);
+        public void SetBgm(bool immediately) => room.SetBgm(immediately).Forget();
         public void PlaySound(string soundName) => room.PlaySound(soundName);
         public void CameraShake(float amountX, float amountY, float time) => room.CameraShake(amountX, amountY, time);
         public void UIOn() => room.UIOn();

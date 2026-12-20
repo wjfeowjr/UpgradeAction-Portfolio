@@ -1,30 +1,17 @@
 using UnityEngine;
 
 // 16:9 기준 레터박스 매니저
-// 씬에 배치할 필요 없이 게임 시작 시 자동 생성된다.
+// GameBootstrap 이 자기 오브젝트에 붙인다 (씬에 배치하지 않는다).
 // 화면 비율이 16:9가 아니면 모든 카메라의 viewport rect를 16:9 영역으로 제한하고,
 // 남는 영역(위아래 또는 좌우)은 검은색으로 채운다.
 public class LetterboxManager : MonoBehaviour
 {
     private const float TargetAspect = 16f / 9f;
 
-    private static LetterboxManager instance;
-
     private Camera clearCamera; // 레터박스 영역을 검은색으로 칠하는 카메라
     private Rect targetRect = new Rect(0, 0, 1, 1);
     private int lastWidth;
     private int lastHeight;
-
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void Bootstrap()
-    {
-        if (instance)
-            return;
-
-        var go = new GameObject("LetterboxManager");
-        instance = go.AddComponent<LetterboxManager>();
-        DontDestroyOnLoad(go);
-    }
 
     private void Awake()
     {

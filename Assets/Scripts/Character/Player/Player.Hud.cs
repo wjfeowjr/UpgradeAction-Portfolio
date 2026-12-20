@@ -14,7 +14,7 @@ public abstract partial class Player
 
     partial void AfterTakeDamageHook()
     {
-        DamageEscapeGuide();
+        DamageEscapeGuide().Forget();
     }
 
     // 피격 리액션 뒤 대시를 쓸 수 있으면 대시 HUD 를 반짝인다
@@ -47,7 +47,7 @@ public abstract partial class Player
     }
 
     // 첫 피격 회피 가이드 (한 번만)
-    private async void DamageEscapeGuide()
+    private async UniTaskVoid DamageEscapeGuide()
     {
         if (damageGuideRunning || Services.Get<IPlayRecord>().HasSeen(EFirstGuide.Damaged))
             return;

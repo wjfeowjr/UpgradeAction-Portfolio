@@ -34,7 +34,7 @@ public class InteractionSelect : MonoBehaviour
 
     private void OnEnable()
     {
-        ChoiceDelay();
+        ChoiceDelay().Forget();
     }
 
     private void Update()
@@ -67,11 +67,11 @@ public class InteractionSelect : MonoBehaviour
         }
     }
 
-    private async void ChoiceDelay()
+    private async UniTaskVoid ChoiceDelay()
     {
         choiceReady = false;
         
-        waitCancellation = new CancellationTokenSource();
+        waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
         if (!await Wait.Seconds(delay, waitCancellation.Token))
             return;
         

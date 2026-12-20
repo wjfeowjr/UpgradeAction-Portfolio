@@ -252,9 +252,9 @@ public partial class Room : MonoBehaviour
     }
 
     // 세이브 포인트가 없을때만 적용, 1번맵 전용
-    public async void FirstStart()
+    public async UniTaskVoid FirstStart()
     {
-        SetBgm(true);
+        SetBgm(true).Forget();
         Production.ControlEnabled = false;
         CurPlayer.transform.position = leftPlayerPos[0].position;
         // 첫 방의 몬스터는 첫 연출이 부른다
@@ -269,9 +269,9 @@ public partial class Room : MonoBehaviour
             Production.ControlEnabled = true;
     }
     // 세이브 포인트가 있을때 적용
-    public async void SaveStart()
+    public async UniTaskVoid SaveStart()
     {
-        SetBgm(true);
+        SetBgm(true).Forget();
         Production.ControlEnabled = false;
         CurPlayer.transform.position = saveObject.SavePointPos.position;
         Enter();
@@ -528,7 +528,7 @@ public partial class Room : MonoBehaviour
     public Vector3 SavePointArrival => saveObject.SavePointPos.position;
     public Vector3 PortalArrival => portalObject.PlayerPos.position;
 
-    public void PlayBgm() => SetBgm(false);
+    public void PlayBgm() => SetBgm(false).Forget();
     public void StopBgm() => StopBGM();
     public void PortalSound(bool active) => PortalSoundActive(active);
 
@@ -773,7 +773,7 @@ public partial class Room : MonoBehaviour
             Services.Get<IRoomProgress>().SavePoint = name;
             Services.Get<IPlayerPool>().RefillHp();
             Services.Get<IPlayerPool>().RefillPotions();
-            saveObject.InteractionObject.FadeOut();
+            saveObject.InteractionObject.FadeOut().Forget();
             Services.Get<ISoundPlayer>().Play(ConstValues.SlotEquip);
             Services.Get<ISaveService>().Save();
 
@@ -862,14 +862,15 @@ public partial class Room : MonoBehaviour
         portalObject.SoundActive(active);
     }
     
-    private async void SetBgm(bool immediately)
+    private async UniTaskVoid SetBgm(bool immediately)
     {
         
         roomsData = Services.Get<GameTables>().GetRoom(name);
         if (roomsData == null)
             return;
         
-        await UniTask.WaitUntil(() => Services.Get<IGameSession>().InGame && !firstStart);
+        // 방이 씬과 함께 사라지면 기다림도 끝낸다 (다음 판에 이 방의 배경음이 틀어지지 않게)
+        await UniTask.WaitUntil(() => Services.Get<IGameSession>().InGame && !firstStart, cancellationToken: destroyCancellationToken);
         PlayBGM(roomsData.bgm, immediately);
     }
 
@@ -1189,7 +1190,7 @@ public partial class Room : MonoBehaviour
     }
     
     // 문 열때 액션
-    private async void OpenDoor(int idx, string keyId, Func<UniTask> openAction)
+    private async UniTaskVoid OpenDoor(int idx, string keyId, Func<UniTask> openAction)
     {
         switch (keyId)
         {

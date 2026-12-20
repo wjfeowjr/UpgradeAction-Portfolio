@@ -16,11 +16,7 @@ public class InteractionObject : MonoBehaviour
     private Vector3 reduceScale = new Vector3(1, 0, 0);
     private Vector3 expansionScale = new Vector3(1, 1, 0);
     private Action interactionAction;
-    
-    private Tween fadeTween1;
-    private Tween fadeTween2;
-    private Tween expansionTween;
-    
+
     private float onAlpha = 1.0f;
     private float offAlpha = 0;
     private float duration = 0.3f;
@@ -60,7 +56,7 @@ public class InteractionObject : MonoBehaviour
         interactionAction = action;
     }
 
-    public async void FadeOut()
+    public async UniTaskVoid FadeOut()
     {
         isFading = true;
         
@@ -86,44 +82,49 @@ public class InteractionObject : MonoBehaviour
         isExpansion = true;
         waitCancellation?.Cancel();
 
-        if(fadeTween1 != null)
-            fadeTween1.Kill();
-        if(fadeTween2 != null)
-            fadeTween2.Kill();
-        if(expansionTween != null)
-            expansionTween.Kill();
+        KillTweens();
 
         foreach (var myText in myTexts)
-            fadeTween1 = myText.DOFade(onAlpha, duration).SetEase(Ease.Linear);
+            myText.DOFade(onAlpha, duration).SetEase(Ease.Linear);
         foreach (var mySpriteRenderer in myImages)
-            fadeTween2 = mySpriteRenderer.DOFade(onAlpha, duration).SetEase(Ease.Linear);
+            mySpriteRenderer.DOFade(onAlpha, duration).SetEase(Ease.Linear);
         
-        expansionTween = transform.DOScale(expansionScale, duration).SetEase(Ease.Linear);
+        transform.DOScale(expansionScale, duration).SetEase(Ease.Linear);
     }
 
-    public async void Reduce()
+    public async UniTaskVoid Reduce()
     {
         isExpansion = false;
         waitCancellation?.Cancel();
-        if(fadeTween1 != null)
-            fadeTween1.Kill();
-        if(fadeTween2 != null)
-            fadeTween2.Kill();
-        if(expansionTween != null)
-            expansionTween.Kill();
+        KillTweens();
         
         foreach (var myText in myTexts)
-            fadeTween1 = myText.DOFade(offAlpha, duration).SetEase(Ease.Linear);
+            myText.DOFade(offAlpha, duration).SetEase(Ease.Linear);
         foreach (var mySpriteRenderer in myImages)
-            fadeTween2 = mySpriteRenderer.DOFade(offAlpha, duration).SetEase(Ease.Linear);
+            mySpriteRenderer.DOFade(offAlpha, duration).SetEase(Ease.Linear);
         
-        expansionTween = transform.DOScale(reduceScale, duration).SetEase(Ease.Linear);
+        transform.DOScale(reduceScale, duration).SetEase(Ease.Linear);
         
-        waitCancellation = new CancellationTokenSource();
-        if (!await Wait.Seconds(duration, waitCancellation.Token) || !this)
+        waitCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+        if (!await Wait.Seconds(duration, waitCancellation.Token))
             return;
         
         StartSetting();
         gameObject.SetActive(false);
+    }
+
+    // 풀에서 파괴될 때 (씬 전환의 DespawnAll) 돌던 트윈이 사라진 대상을 건드리지 않게 한다
+    private void OnDestroy() => KillTweens();
+
+    // 글자 · 이미지가 여러 개라 대상마다 끊는다
+    private void KillTweens()
+    {
+        transform.DOKill();
+        foreach (var myText in myTexts)
+            if (myText)
+                myText.DOKill();
+        foreach (var myImage in myImages)
+            if (myImage)
+                myImage.DOKill();
     }
 }

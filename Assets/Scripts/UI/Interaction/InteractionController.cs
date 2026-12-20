@@ -43,7 +43,7 @@ public class InteractionController : MonoBehaviour
     
     public void ReduceInteractionObject()
     {
-        interactionObject.Reduce();
+        interactionObject.Reduce().Forget();
     }
 
     protected void ActiveInteractionObject(bool active)

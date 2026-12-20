@@ -537,7 +537,9 @@ private void Awake()
     Services.Register<IRoomNavigator>(navigator);
 }
 
-public async void Start()
+private void Start() => StartAsync().Forget();
+
+private async UniTaskVoid StartAsync()
 {
     var players = Services.Get<IPlayerPool>();
     players.BuildParty();                        // 파티를 꾸린 뒤
@@ -641,6 +643,8 @@ public async UniTask LoadAsync(string sceneName)
     foreach (var pool in pools)          // 풀 오브젝트는 씬이 바뀌어도 남으므로 거둔다
         pool.DespawnAll();
 
+    KillSceneTweens(SceneManager.GetActiveScene());   // 이 씬 오브젝트에 걸린 트윈 (일시정지 중인 것 포함)
+
     var loading = SceneManager.LoadSceneAsync(sceneName);
     await UniTask.WaitUntil(() => loading.isDone);
 
@@ -685,6 +689,31 @@ public static async UniTask<bool> Seconds(float seconds, CancellationToken ct)
 // 사용
 if (!await Wait.Seconds(0.3f, ct)) return;
 ```
+
+비동기 메서드는 두 가지로 씁니다. `async void` 는 쓰지 않습니다.
+
+- **이어서 기다릴 수 있는 작업**은 `UniTask` 를 돌려줍니다(방 연출 `IRoomProduction.Play`, 씬 로드, 페이드).
+- **기다리지 않고 시작만 하는 진입점**은 `async UniTaskVoid` 로 만들고 부르는 쪽에서 `.Forget()` 합니다.
+  Unity 메시지(`Start`, `OnEnable`)와 `override` 는 반환형을 바꿀 수 없으므로 한 줄로 넘깁니다.
+- MonoBehaviour 의 대기는 `destroyCancellationToken` 에 연결합니다. 오브젝트가 파괴되면 대기도 함께 끝납니다.
+
+```csharp
+// World/Room/RoomManager.cs
+private void Start() => StartAsync().Forget();
+
+private async UniTaskVoid GameOverCycle()
+{
+    await UniTask.WaitUntil(() => Services.Get<IGameSession>().InGame && CurPlayer.IsDie,
+        cancellationToken: destroyCancellationToken);
+    ...
+    dieCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
+    if (!await Wait.Seconds(1.0f, dieCancellation.Token))
+        return;
+    ...
+}
+```
+
+`UniTaskVoid` 안에서 난 예외는 `UniTaskScheduler.UnobservedTaskException` 으로 모이고, `ExceptionReporter` 가 이를 받아 기록합니다.
 
 ### 종료
 

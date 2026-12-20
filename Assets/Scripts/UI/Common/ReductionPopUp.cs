@@ -4,14 +4,14 @@ using UnityEngine;
 
 public class ReductionPopUp : MonoBehaviour
 {
-    private CancellationToken myCancellationToken;
+    private CancellationToken myCancellationToken => destroyCancellationToken;
     
     private void OnEnable()
     {
-        Reduction();
+        Reduction().Forget();
     }
 
-    private async void Reduction()
+    private async UniTaskVoid Reduction()
     {
         float speed = 6;
         var myTransform = transform;

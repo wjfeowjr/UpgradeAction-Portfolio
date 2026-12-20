@@ -3,6 +3,7 @@
 // 선택지가 Open_ 으로 시작하면 상점을 연다. 대사 진행은 IDialoguePlayer 가 한다.
 // 연출(에어본 · 착지 · EpisodeMove)에 쓰이므로 Character 를 상속한다. 연출 · Room 이 쓰는 기능은 Npc.Production.cs.
 
+using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -29,6 +30,7 @@ public partial class Npc : Character
     [SerializeField] private InteractionController interaction;
 
     private GameTables tables;
+    private readonly HashSet<string> triggers = new HashSet<string>();
     private NpcDirectory directory;
     private INpcProgress progress;
     private IDialoguePlayer dialogue;
@@ -57,6 +59,16 @@ public partial class Npc : Character
         dialogue = Services.Get<IDialoguePlayer>();
         items = Services.Get<IItemInventory>();
         popups = Services.Get<IPopupService>();
+
+        // NPC 마다 애니메이터가 달라 없는 트리거가 있다 (발판에서 떨어질 때의 JumpDown 등)
+        if (animator)
+        {
+            foreach (var parameter in animator.parameters)
+            {
+                if (parameter.type == AnimatorControllerParameterType.Trigger)
+                    triggers.Add(parameter.name);
+            }
+        }
 
         if (tables.GetNpc(Id) == null)
             Debug.LogWarning($"[Npc] Npc.json 에 {Id} 가 없습니다.", this);
@@ -202,7 +214,7 @@ public partial class Npc : Character
     protected override void StateSetting(ENormalState changeNormalState, string triggerName, string animId)
     {
         normalState = changeNormalState;
-        if (!string.IsNullOrEmpty(triggerName))
+        if (!string.IsNullOrEmpty(triggerName) && triggers.Contains(triggerName))
             animator.SetTrigger(triggerName);
     }
 

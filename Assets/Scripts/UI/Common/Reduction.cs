@@ -13,9 +13,11 @@ public class Reduction : MonoBehaviour
     [SerializeField] private Vector3 endScale;
     private CancellationTokenSource reductionCancellation;
 
-    public async void PlayReduction()
+    public async UniTaskVoid PlayReduction()
     {
-        reductionCancellation = new CancellationTokenSource();
+        // 오브젝트가 파괴되면 함께 취소된다 (씬 전환 중에 돌던 축소가 파괴된 transform 을 건드리지 않게)
+        reductionCancellation?.Cancel();
+        reductionCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
         transform.localScale = startScale;
 
         float scaleX = startScale.x;

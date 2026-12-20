@@ -14,12 +14,19 @@ public class SpinX : MonoBehaviour
         firstSpeed = spinSpeed;
     }
 
-    private async void OnEnable()
+    private void OnEnable()
     {
         spinSwitch = true;
         angleX = 0;
 
-        await UniTask.Yield();
+        ShowNextFrame().Forget();
+    }
+
+    // 한 프레임 뒤에 회전 오브젝트를 켠다
+    private async UniTaskVoid ShowNextFrame()
+    {
+        if (!await Wait.NextFrame(destroyCancellationToken))
+            return;
         foreach (var spinObject in spinObjects)
             spinObject.SetActive(true);
     }

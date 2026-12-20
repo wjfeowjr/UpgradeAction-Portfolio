@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using DG.Tweening;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 public class Shortcut_Lever : ShortcutObject
@@ -24,7 +25,9 @@ public class Shortcut_Lever : ShortcutObject
     }
 
     // 열리는 연출
-    public override async void OpenProduct()
+    public override void OpenProduct() => OpenProductAsync().Forget();
+
+    private async UniTaskVoid OpenProductAsync()
     {
         float delay1 = 1.5f;
 
@@ -35,7 +38,7 @@ public class Shortcut_Lever : ShortcutObject
         doorObject.transform.DOKill();
         doorObject.transform.DOMoveY(doorHeight, delay1);
 
-        delayCancellation = new CancellationTokenSource();
+        delayCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
         if(!await Wait.Seconds(delay1, delayCancellation.Token))
             return;
 

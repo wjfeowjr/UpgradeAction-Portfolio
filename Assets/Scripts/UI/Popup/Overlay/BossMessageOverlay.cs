@@ -15,6 +15,6 @@ public class BossMessageOverlay : MonoBehaviour
             bossName = bossName,
             monsterType = monsterType,
         });
-        bossMessageView.BossMessageProduct(() => Services.Get<ISoundPlayer>().Play(ConstValues.WarningSound));
+        bossMessageView.BossMessageProduct(() => Services.Get<ISoundPlayer>().Play(ConstValues.WarningSound)).Forget();
     }
 }

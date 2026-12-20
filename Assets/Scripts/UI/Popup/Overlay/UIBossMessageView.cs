@@ -59,7 +59,7 @@ public class UIBossMessageView : MonoBehaviour
         fadeImage.color = new Color(fadeImage.color.r, fadeImage.color.g, fadeImage.color.b, 0);
     }
 
-    public async void BossMessageProduct(Action soundAction)
+    public async UniTaskVoid BossMessageProduct(Action soundAction)
     {
         Production.BossMessageShowing = true;
         // 보스 연출 중 팝업이 겹쳐도 서로 어긋나지 않도록 요청 방식으로 멈춘다

@@ -169,7 +169,7 @@ public class Elevator : InteractionController, IMovingPlatform
             // 직접 상호작용으로 출발한 경우에만 도착 시 벽 제거 연출
             if (playWallEffect)
             {
-                WallClose();
+                WallClose().Forget();
                 playWallEffect = false;
             }
 
@@ -374,7 +374,7 @@ public class Elevator : InteractionController, IMovingPlatform
 
         // 직접 상호작용으로 출발한 경우에만 벽 생성 연출
         if (playWallEffect)
-            WallOpen();
+            WallOpen().Forget();
 
         Services.Get<ISoundPlayer>().Play(ConstValues.Lever);
         myAudioSource.Play();
@@ -382,7 +382,7 @@ public class Elevator : InteractionController, IMovingPlatform
     }
 
     // 출발 연출: wallObjects 활성화 → 마지막 오브젝트 먼저 펼치고(0.825), 끝나면 나머지를 펼친다(1)
-    private async void WallOpen()
+    private async UniTaskVoid WallOpen()
     {
         if (myCollider)
             myCollider.enabled = false;
@@ -426,7 +426,7 @@ public class Elevator : InteractionController, IMovingPlatform
     }
 
     // 도착 연출: 마지막 오브젝트 먼저 축소(0) → 끝나면 나머지 축소(0) → 끝나면 비활성화
-    private async void WallClose()
+    private async UniTaskVoid WallClose()
     {
         if (wallObjects == null || wallObjects.Length == 0)
         {
@@ -485,11 +485,11 @@ public class Elevator : InteractionController, IMovingPlatform
         levers[idx].AnimSwitch();
     }
 
-    public async void MovingStop()
+    public async UniTaskVoid MovingStop()
     {
         myAudioSource.Stop();
         Services.Get<ISoundPlayer>().Play(ConstValues.ElevatorHiss);
-        elevatorCancellation = new CancellationTokenSource();
+        elevatorCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
         if(!await Wait.Seconds(1.0f, elevatorCancellation.Token))
             return;
 

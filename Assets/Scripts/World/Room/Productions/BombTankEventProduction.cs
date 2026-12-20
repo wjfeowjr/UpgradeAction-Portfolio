@@ -9,7 +9,7 @@ public class BombTankEventProduction : IRoomProduction
 {
     private static IProductionFlow Production => Services.Get<IProductionFlow>();
 
-    public async void Play(Room.Stage stage)
+    public async UniTask Play(Room.Stage stage)
     {
         stage.RestartToken();
 
@@ -115,11 +115,11 @@ public class BombTankEventProduction : IRoomProduction
         miner.transform.position = minerFirstPos;
         moveTween.Kill();
 
-        Next(stage.LeftRoom[0].ProductionStage, stage.Room);
+        Next(stage.LeftRoom[0].ProductionStage, stage.Room).Forget();
     }
 
     // 왼쪽 방의 연출 (pastRoom: 떠나온 광부의 방)
-    private async void Next(Room.Stage stage, Room pastRoom)
+    private async UniTaskVoid Next(Room.Stage stage, Room pastRoom)
     {
         stage.RestartToken();
 

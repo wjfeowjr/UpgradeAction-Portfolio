@@ -4,10 +4,11 @@
 // 취소 토큰은 stage.Token (IProductionFlow, 씬을 떠날 때 취소된다).
 using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 
 public interface IRoomProduction
 {
-    void Play(Room.Stage stage);
+    UniTask Play(Room.Stage stage);
 }
 
 // 트리거 번호 → 연출. 연출을 더할 때는 클래스 하나와 여기 한 줄.
@@ -45,7 +46,7 @@ public static class RoomProductions
     {
         if (key == null || !source.TryGetValue(key, out var create))
             return false;
-        create().Play(stage);
+        create().Play(stage).Forget();
         return true;
     }
 }

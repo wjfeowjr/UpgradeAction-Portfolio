@@ -7,7 +7,7 @@ using Random = UnityEngine.Random;
 
 public class ArenaProduction : IRoomProduction
 {
-    public async void Play(Room.Stage stage)
+    public async UniTask Play(Room.Stage stage)
     {
         stage.RestartToken();
         if (!await stage.Arenas[0].PlayAsync(stage.Token))

@@ -16,7 +16,7 @@ public class BossRoomProduction : IRoomProduction
         this.monsterType = monsterType;
     }
 
-    public async void Play(Room.Stage stage)
+    public async UniTask Play(Room.Stage stage)
     {
         Services.Get<IPlayerParty>().Current.ForceProduct();
         stage.RestartToken();

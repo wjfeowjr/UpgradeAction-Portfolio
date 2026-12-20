@@ -43,6 +43,12 @@ public class GameBootstrap : MonoBehaviour
         ComposeUI();
         // Steam 스탯 · 위시리스트
         Services.Register<ISteamStats>(gameObject.AddComponent<SteamStats>());
+        // 화면 비율 16:9 고정
+        gameObject.AddComponent<LetterboxManager>();
+#if !UNITY_EDITOR && UNITY_STANDALONE_WIN
+        // 창 테두리의 크기 조절 커서
+        gameObject.AddComponent<WindowFrameWatcher>();
+#endif
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         // 디버그 콘솔 (` 키)
         DebugConsole.Create(keyBindings.Actions);

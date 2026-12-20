@@ -35,7 +35,7 @@ public class GoldObject : MonoBehaviour
         goldAction ??= action;
     }
     
-    private async void HitAndBreak()
+    private async UniTaskVoid HitAndBreak()
     {
         if (hp <= 0)
         {
@@ -128,6 +128,6 @@ public class GoldObject : MonoBehaviour
 
         // 파괴 처리
         hp -= 1;
-        HitAndBreak();
+        HitAndBreak().Forget();
     }
 }

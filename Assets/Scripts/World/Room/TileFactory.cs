@@ -53,7 +53,9 @@ public class TileFactory : MonoBehaviour
         }
     }
 
-    public async void HitProduct()
+    public void HitProduct() => HitProductAsync().Forget();
+
+    private async UniTaskVoid HitProductAsync()
     {
         // 대략적인 연출과정
         float randomEffectX = Random.Range(-0.2f, 0.2f);
@@ -65,7 +67,7 @@ public class TileFactory : MonoBehaviour
 
         SpawnObject(ConstValues.ShortcutCrashEffect, randomVector);
         
-        shakeCancellation = new CancellationTokenSource();
+        shakeCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
         for (int i = 0; i < 5; i++)
         {
             float randomX = Random.Range(-0.1f, 0.1f);

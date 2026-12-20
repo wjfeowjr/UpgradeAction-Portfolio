@@ -16,13 +16,13 @@ public class FollowGold : MonoBehaviour
     
     private void Awake()
     {
-        followCancellation = new CancellationTokenSource();
+        followCancellation = CancellationTokenSource.CreateLinkedTokenSource(destroyCancellationToken);
         boxCollider2D = GetComponent<BoxCollider2D>();
     }
 
     private void OnEnable()
     {
-        Follow();
+        Follow().Forget();
     }
 
     private void Update()
@@ -35,7 +35,7 @@ public class FollowGold : MonoBehaviour
         getAction = action;
     }
 
-    private async void Follow()
+    private async UniTaskVoid Follow()
     {
         isFollow = false;
         boxCollider2D.enabled = false;

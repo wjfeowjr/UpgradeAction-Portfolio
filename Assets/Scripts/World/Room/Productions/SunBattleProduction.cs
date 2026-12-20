@@ -11,7 +11,7 @@ public class SunBattleProduction : IRoomProduction
 
     private static Player CurPlayer => Services.Get<IPlayerParty>().Current;
 
-    public async void Play(Room.Stage stage)
+    public async UniTask Play(Room.Stage stage)
     {
         CurPlayer.ForceProduct();
         stage.RestartToken();
