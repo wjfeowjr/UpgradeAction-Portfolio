@@ -31,6 +31,7 @@ Assets/Scripts
 - [사용한 디자인 패턴](#사용한-디자인-패턴)
 - [유니티 실행 순서에 맞춘 설계](#유니티-실행-순서에-맞춘-설계)
 - [데이터 로딩 방식](#데이터-로딩-방식)
+- [자료구조 사용 방식](#자료구조-사용-방식)
 
 ## SOLID 원칙 적용
 
@@ -913,3 +914,144 @@ audio.Load();
 video.Load();
 gameplay.Load();
 ```
+
+## 자료구조 사용 방식
+
+조회 방식과 데이터 크기에 맞춰 자료구조를 골랐습니다.
+
+| 자료구조 | 쓰는 곳 | 고른 이유 |
+| --- | --- | --- |
+| `Dictionary<K, V>` | 테이블 인덱스(`GameTables`), 사운드 클립, 스킬 상태, NPC 목록, 무기 스프라이트 | id로 자주 찾는 데이터를 O(1)로 조회 |
+| `Dictionary<string, List<T>>` | 오브젝트 풀, 대화 선택지 | 한 키에 여러 개 |
+| `HashSet<T>` | 시간 정지 요청자, 상호작용 대상, 애니메이터 트리거 | 중복 없는 집합, 추가·제거 결과로 상태 변화 판단 |
+| `Stack<T>` | 데미지 숫자 풀 | 쉬는 객체를 꺼내고 돌려놓기만 하면 됨 |
+| `List<T>` | 세이브 데이터, 버프 목록, 파티 | 직렬화 가능, 3~20개라 선형 탐색으로 충분 |
+| `struct` | 행동 규칙, 유물 스탯, 특성 값 | 작은 값 묶음, 복사로 원본 보호 |
+| `IReadOnlyList<T>` | 테이블 행, 스킬 목록, 몬스터 프로필 | 밖에서 읽기만 하도록 노출 |
+
+### Dictionary: id 조회
+
+테이블뿐 아니라 매 프레임 조회하는 곳도 딕셔너리를 씁니다. 무기 스킨은 플레이어의 현재 몸 스프라이트를 키로 무기 스프라이트를 찾습니다. 프레임마다 호출되므로 처음 한 번 딕셔너리를 만들어 두고 이후에는 조회만 합니다.
+
+```cs
+// Character/Player/Parts/WeaponSkin.cs
+public Sprite GetWeapon(Sprite body)
+{
+    if (weaponByBody == null)
+    {
+        weaponByBody = new Dictionary<Sprite, Sprite>(frames.Count);
+        foreach (var frame in frames)
+            if (frame.body)
+                weaponByBody[frame.body] = frame.weapon;
+    }
+
+    return weaponByBody.TryGetValue(body, out var weapon) ? weapon : null;
+}
+```
+
+버프 이펙트도 버프 타입(enum)을 키로 이펙트 오브젝트를 찾습니다.
+
+**원본과 현재 값 두 벌:** 스킬과 행동 규칙은 테이블에서 만든 원본과, 특성이 적용된 현재 값을 따로 둡니다. 특성이 바뀌면 원본에서 다시 계산하므로 같은 특성이 두 번 쌓이지 않습니다.
+
+```cs
+// Character/Player/Parts/PlayerActionRules.cs
+private readonly Dictionary<string, ActionRule> origins = new();   // 테이블 값
+private readonly Dictionary<string, ActionRule> rules = new();     // 특성 적용 값
+
+public void ApplyAttributes(ISkillAttributeQuery attributes)
+{
+    foreach (var pair in origins)
+    {
+        var rule = pair.Value;            // struct 라 복사본을 고친다
+        foreach (var upgrade in attributes.GetUpgrades(pair.Key))
+        {
+            ...
+            rule.canMove = true;
+            rule.moveRatio = upgrade.upgradeValue;
+        }
+        rules[pair.Key] = rule;
+    }
+}
+```
+
+### Dictionary + List: 오브젝트 풀
+
+프리팹 id마다 생성한 인스턴스 목록을 둡니다. 꺼낼 때는 그 id의 목록에서 꺼져 있는 것을 찾고, 없으면 새로 만듭니다.
+
+```cs
+// Core/Pool/ObjectPool.cs
+private readonly Dictionary<string, GameObject> prefabById = new();
+private readonly Dictionary<string, List<GameObject>> instancesById = new();
+
+private GameObject FindInactive(string id)
+{
+    if (!instancesById.TryGetValue(id, out var list))
+        return null;
+
+    foreach (var go in list)
+        if (go && !go.activeSelf)
+            return go;
+    return null;
+}
+```
+
+### HashSet: 요청자 집합
+
+시간 정지는 여러 곳(팝업, 연출)에서 동시에 요청할 수 있습니다. 숫자 카운터 대신 요청한 객체를 집합에 담아, 같은 객체가 두 번 요청하거나 두 번 해제해도 상태가 어긋나지 않게 했습니다. `Add`/`Remove`의 반환값으로 실제로 바뀌었을 때만 적용합니다.
+
+```cs
+// Core/Flow/GameFlow.cs
+private readonly HashSet<object> timeHolders = new();
+
+public bool IsTimeStopped => timeHolders.Count > 0;
+
+public void StopTime(object owner)
+{
+    if (owner != null && timeHolders.Add(owner))
+        Apply();
+}
+
+public void ResumeTime(object owner)
+{
+    if (owner != null && timeHolders.Remove(owner))
+        Apply();
+}
+```
+
+상호작용 센서도 같은 방식입니다. `OnTriggerStay2D`는 매 물리 프레임 불리지만, 집합에 처음 들어온 대상에게만 진입을 알립니다.
+
+```cs
+// Character/Player/Parts/PlayerInteractionSensor.cs
+private void OnTriggerStay2D(Collider2D col)
+{
+    ...
+    var target = col.GetComponent<IPlayerInteractable>();
+    if (target != null && touching.Add(target))
+        target.OnPlayerEnter(player);
+}
+```
+
+NPC는 `Awake`에서 애니메이터의 트리거 이름을 집합에 담아 두고, 없는 트리거는 호출하지 않습니다. NPC마다 애니메이터가 달라 일부 트리거가 없기 때문입니다.
+
+### Stack: 데미지 숫자
+
+데미지 숫자는 짧은 시간에 많이 생기고, 어느 것을 다시 쓰든 상관없습니다. 그래서 검색이 필요 없는 스택에 쉬는 객체를 쌓아 두고 꺼내 씁니다.
+
+```cs
+// UI/DamageText/DamageTextSpawner.cs
+private readonly Stack<DamageText> idle = new();
+
+public void Show(Vector3 position, int value, EDamageText kind, Faction victim)
+{
+    ...
+    var text = idle.Count > 0 ? idle.Pop() : Create();
+    text.gameObject.SetActive(true);
+    text.Play(position, value, style.format, style.color, style.fontSize);
+}
+```
+
+### List: 작은 목록과 세이브
+
+- `JsonUtility`는 `Dictionary`를 직렬화하지 못하므로 세이브 데이터(`progress.players`, `relics.owned` 등)는 `List`로 둡니다.
+- 버프 목록, 파티 같은 런타임 목록도 10개 안팎이라 `List`로 두고 선형 탐색합니다.
+- 테이블 행이나 스킬 목록은 `IReadOnlyList`로 노출해, 받는 쪽이 목록을 바꿀 수 없게 했습니다.
