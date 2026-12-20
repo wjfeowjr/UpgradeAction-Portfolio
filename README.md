@@ -7,7 +7,7 @@
 | 엔진 | Unity 6 (6000.3), URP 2D |
 | 언어 | C# |
 | 주요 라이브러리 | UniTask, DOTween, Input System, TextMeshPro |
-| 코드 규모 | C# 파일 399개, 약 41,000줄 (Steamworks.NET 제외) |
+| 코드 규모 | C# 파일 397개, 약 41,000줄 (Steamworks.NET 제외) |
 
 ```
 Assets/Scripts
@@ -29,6 +29,8 @@ Assets/Scripts
   - [ISP — 인터페이스 분리](#isp--인터페이스-분리)
   - [DIP — 의존성 역전](#dip--의존성-역전)
 - [사용한 디자인 패턴](#사용한-디자인-패턴)
+- [유니티 구동 순서에 따른 설계](#유니티-구동-순서에-따른-설계)
+- [데이터 불러오는 방식](#데이터-불러오는-방식)
 
 ---
 
@@ -462,4 +464,475 @@ public partial class Room
         ...
     }
 }
+```
+
+---
+
+## 유니티 구동 순서에 따른 설계
+
+### 실행 흐름
+
+| 시점 | 하는 일 | 코드 |
+|---|---|---|
+| `BeforeSceneLoad` | 서비스 조립, 예외 수집기 등록 | `GameBootstrap.Initialize`, `ExceptionReporter` |
+| `AfterSceneLoad` | 레터박스 생성 | `LetterboxManager` |
+| 씬 `Awake` | 씬 서비스 등록, 참조 확보 | `RoomManager`, `UICanvas`, `FollowCamera` |
+| `OnEnable` | 이벤트 구독, 풀 재사용 초기화 | `Character`, `Monster`, `Npc`, `FollowCamera` |
+| `Start` | 다른 오브젝트에 기대는 초기화 | `RoomManager`, `UICanvas`, `GameBootstrap` |
+| `Update` / `FixedUpdate` / `LateUpdate` | 입력·버프 / 물리 / 카메라 | `Character`, `FollowCamera`, `DashAfterImage` |
+| 씬 전환 | 페이드 → 정리 → 로드 → 페이드 | `SceneLoader.LoadAsync` |
+| `OnDisable` / `OnDestroy` | 구독 해제, 서비스 해제, 토큰 취소 | `Character`, `RoomManager`, `UICanvas` |
+| 포커스 잃음 / 종료 | 설정을 디스크에 기록 | `GameBootstrap` |
+
+### 첫 씬보다 먼저: BeforeSceneLoad
+
+`GameBootstrap` 은 첫 씬의 `Awake` 보다 먼저 만들어집니다([Composition Root](#composition-root--service-locator)).
+그래서 씬의 어떤 오브젝트든 `Awake` 에서 서비스를 꺼낼 수 있습니다.
+
+`Compose` 는 의존하는 쪽이 뒤에 오도록 순서를 정했습니다.
+
+```csharp
+// Core/Bootstrap/GameBootstrap.cs
+private void Compose()
+{
+    ComposeSettings();      // PlayerPrefs 설정
+    ComposeAudio();         // 오디오는 설정의 볼륨을 쓴다
+    ComposeInput();
+    ComposeData();          // 정적 테이블, 언어
+    ComposeSave();
+    ComposeProgression();   // 세이브 참여자들은 테이블과 세이브 서비스를 쓴다
+    ComposeFeedback();      // 풀, 카메라 흔들림, 전투 판정, 대화
+    ComposeUI();            // 팝업, 씬 로더, 게임 세션
+    ...
+}
+
+private void ComposeData()
+{
+    var tables = new GameTables();
+    Services.Register(tables);
+
+    // 타이틀 화면이 Awake 에서 꺼내므로 씬보다 먼저 등록한다
+    localization = new Localization(tables, Services.Get<GameplayOptions>().Language);
+    Services.Register<ILocalization>(localization);
+}
+```
+
+세이브 참여자는 등록 순서대로 불립니다. 처음 스킬을 넣는 `StartingLoadout` 은 스킬 · 유물 참여자가 자기 섹션을 읽은 뒤에 돌아야 하므로 마지막에 등록합니다.
+
+```csharp
+// 안내 기록 · 보스 집계 · 늘어난 포션 수 · 처음 스킬과 유물 슬롯 (스킬 · 유물보다 뒤에 등록)
+Services.Get<ISaveService>().Register(playRecord);
+Services.Get<ISaveService>().Register(potions);
+Services.Get<ISaveService>().Register(new StartingLoadout(skillProgression, relics));
+```
+
+### Start 로 미루는 것
+
+`AudioMixer.SetFloat` 은 첫 씬이 뜨기 전에 부르면 반영되지 않습니다. 저장된 볼륨은 `Start` 에서 적용합니다.
+
+```csharp
+// Core/Bootstrap/GameBootstrap.cs
+private void Start()
+{
+    // AudioMixer.SetFloat 은 첫 씬이 뜨기 전에 호출하면 무시되므로 여기서 저장된 볼륨을 적용한다
+    mixerApplier?.Apply();
+}
+```
+
+`LetterboxManager` 는 `AfterSceneLoad` 에 만들어지고, `Camera.allCameras` 를 매 프레임 검사해 16:9 영역을 적용합니다. 씬 전환이나 카메라가 켜지는 시점을 따로 추적하지 않습니다.
+
+### 씬 오브젝트: Awake / OnEnable / Start
+
+| 단계 | 하는 일 |
+|---|---|
+| `Awake` | 자기 컴포넌트 · 서비스 참조를 잡고, 자기를 서비스로 등록한다 |
+| `OnEnable` / `OnDisable` | 이벤트를 구독하고 해제한다 |
+| `Start` | 다른 오브젝트가 `Awake` 에서 준비한 것을 쓴다 |
+
+```csharp
+// World/Room/RoomManager.cs
+private void Awake()
+{
+    // 타이틀을 거치지 않고 전투 씬을 열면 타이틀로 보낸다
+    if (!Services.Get<IGameSession>().Started) { SceneManager.LoadScene(ConstValues.TitleScene); return; }
+
+    Services.Register<IRoomWorld>(this);
+    navigator = new RoomNavigator(...);
+    Services.Register<IRoomNavigator>(navigator);
+}
+
+public async void Start()
+{
+    var players = Services.Get<IPlayerPool>();
+    players.BuildParty();                        // 파티를 꾸린 뒤
+
+    foreach (var room in totalRoom.RoomArray)    // 방마다 세이브 기록 반영 · 몬스터 배치
+    {
+        room.InfoSetting();
+        room.SetupMonsters();
+        ...
+    }
+    ...                                          // 세이브 지점의 방에서 시작
+}
+
+private void OnDestroy()
+{
+    Services.Unregister<IRoomWorld>(this);
+    ...
+}
+```
+
+```csharp
+// World/Camera/FollowCamera.cs
+private void Awake()
+{
+    myCamera = GetComponent<Camera>();
+    party = Services.Get<IPlayerParty>();
+    shake = Services.Get<ICameraShakeSource>();
+}
+
+private void OnEnable()  { party.CurrentChanged += OnCurrentChanged; ... }
+private void OnDisable() { party.CurrentChanged -= OnCurrentChanged; CancelZoom(); }
+private void LateUpdate() => TrackTarget();   // 캐릭터가 이번 프레임에 움직인 뒤 따라간다
+```
+
+`UICanvas` 도 같습니다. `Awake` 에서 `IHud` 를 등록하고, `Start` 에서 HUD 를 만들어 Presenter 를 연결합니다.
+
+### 풀 오브젝트: OnEnable 이 초기화
+
+`Awake` 는 오브젝트당 한 번만 불립니다. 풀에서 다시 꺼낼 때마다 되돌려야 하는 상태는 `OnEnable` 에서 초기화합니다.
+
+```csharp
+// Character/Character.cs
+protected virtual void OnEnable()
+{
+    lifetimeSource = new CancellationTokenSource();
+    isDie = false;
+    // 풀에서 재사용될 때 살아 있는 토큰으로 시작한다
+    action.Replace();
+    jump.Replace();
+    knockBack.Replace();
+}
+
+protected virtual void OnDisable()
+{
+    action.Cancel();
+    jump.Cancel();
+    knockBack.Cancel();
+    lifetimeSource?.Cancel();
+    ...
+}
+```
+
+```csharp
+// Character/Monster/Monster.cs
+protected override void OnEnable()
+{
+    base.OnEnable();
+    stats.Init(profile.BaseStat.Clone());   // 스탯
+    patternBook.ResetForSpawn();            // 패턴 상태
+    health.ResetForSpawn();                 // 체력
+    ...
+}
+```
+
+`Npc` 는 `OnEnable` / `OnDisable` 에서 `NpcDirectory` 에 자기를 넣고 뺍니다. 대화는 이 목록에서 말하는 사람을 찾습니다.
+
+### 같은 프레임 안의 순서
+
+- `Character.FixedUpdate` 는 낙하 속도 제한 → 충돌 검사 → 파생 클래스 처리(`FixedTick`) → 지면 고정 순서로 돕니다.
+  파생 클래스가 `FixedUpdate` 를 override 하지 않고 `FixedTick` 을 쓰게 해서 순서를 고정했습니다.
+- 대시 잔상은 무기 스프라이트가 `LateUpdate` 에서 바뀐 뒤에 찍어야 같은 프레임의 모습이 됩니다. 실행 순서를 늦춥니다.
+
+```csharp
+// Character/Player/Parts/DashAfterImage.cs
+// 무기 스프라이트는 WeaponSpriteSync 의 LateUpdate 이후에 읽어야 같은 프레임이 되므로 실행 순서를 늦춘다.
+[DefaultExecutionOrder(100)]
+public class DashAfterImage : MonoBehaviour
+```
+
+### 씬 전환
+
+```csharp
+// Core/Scenes/SceneLoader.cs
+public async UniTask LoadAsync(string sceneName)
+{
+    bgm.FadeOut(FadeOutTime);
+    await fader.FadeAsync(0f, 1f, FadeOutTime);
+
+    Unloading?.Invoke(sceneName);        // 시간 정지 요청 · 연출 토큰 · (타이틀로 갈 때) 플레이어 정리
+
+    foreach (var pool in pools)          // 풀 오브젝트는 씬이 바뀌어도 남으므로 거둔다
+        pool.DespawnAll();
+
+    var loading = SceneManager.LoadSceneAsync(sceneName);
+    await UniTask.WaitUntil(() => loading.isDone);
+
+    flow.BaseTimeScale = 1f;             // 이전 씬에서 멈춘 시간이 남지 않게 한다
+    await fader.FadeAsync(1f, 0f, FadeInTime);
+}
+```
+
+`Unloading` 은 화면이 어두워진 뒤, 이전 씬의 `OnDestroy` 보다 먼저 불립니다. 이 시점에 씬에 묶인 상태를 정리합니다.
+
+- `GameFlow.ClearAll`: 정지를 요청한 팝업이 씬과 함께 사라져 풀지 못한 요청을 지웁니다.
+- `ProductionFlow.EndScene`: 연출의 취소 토큰은 모두 씬 토큰에 연결되어 있어, 씬 토큰 하나를 취소하면 진행 중인 연출이 모두 멈춥니다.
+
+```csharp
+// Core/Flow/ProductionFlow.cs
+public CancellationToken Restart()
+{
+    // 이전 토큰은 그대로 둔다 (씬 토큰이 취소될 때 함께 취소된다)
+    current = CancellationTokenSource.CreateLinkedTokenSource(scene.Token);
+    return current.Token;
+}
+
+public void EndScene()
+{
+    scene.Cancel();
+    scene.Dispose();
+    scene = new CancellationTokenSource();
+    current = CancellationTokenSource.CreateLinkedTokenSource(scene.Token);
+    ...
+}
+```
+
+비동기 대기는 `Wait` 를 거칩니다. 취소되면 예외 대신 `false` 를 돌려주므로, 오브젝트가 꺼지거나 씬이 바뀌면 한 줄로 빠져나옵니다.
+
+```csharp
+// Character/Parts/Wait.cs
+public static async UniTask<bool> Seconds(float seconds, CancellationToken ct)
+{
+    return !await UniTask.Delay(TimeSpan.FromSeconds(seconds), cancellationToken: ct).SuppressCancellationThrow();
+}
+
+// 사용
+if (!await Wait.Seconds(0.3f, ct)) return;
+```
+
+### 종료
+
+```csharp
+// Core/Bootstrap/GameBootstrap.cs
+private void OnApplicationFocus(bool hasFocus)
+{
+    // 강제 종료에 대비해 포커스를 잃을 때 설정을 디스크에 기록한다
+    if (!hasFocus)
+        settingsStore?.Flush();
+}
+
+private void OnApplicationQuit() => settingsStore?.Flush();
+
+private void OnDestroy()
+{
+    videoApplier?.Dispose();   // 설정 · 이벤트 구독 해제
+    mixerApplier?.Dispose();
+    ...
+}
+```
+
+---
+
+## 데이터 불러오는 방식
+
+| 종류 | 위치 | 읽는 곳 | 시점 |
+|---|---|---|---|
+| 정적 테이블 | `Resources/JsonFolder/*.json` (21개) | `GameTables` | 부트스트랩, 한 번 |
+| 에셋 카탈로그 | `Resources/Catalog/*` (ScriptableObject) | `GameBootstrap` | 부트스트랩, 한 번 |
+| 세이브 | `Application.persistentDataPath/Save/` | `SaveService` | 슬롯을 고를 때 |
+| 설정 | `PlayerPrefs` | `AudioOptions` · `VideoOptions` · `GameplayOptions`, `KeyBindingService` | 부트스트랩 |
+
+### 정적 테이블: GameTables
+
+JSON 을 `JsonUtility` 로 읽고, 생성자에서 id 사전을 만듭니다. 이후에는 읽기만 합니다.
+
+```csharp
+// Core/Data/GameTables.cs
+public GameTables()
+{
+    attackById = Index(Load<AttackDataList>("Attack")?.Attack, x => x.id, nameof(AttackData));
+    monsterById = Index(Load<MonsterDataList>("Monster")?.Monster, x => x.id, nameof(MonsterData));
+    ...
+    GroupBy(Load<DialogueChoiceDataList>("DialogueChoice")?.DialogueChoice, x => x.npc, choicesByNpc);   // 한 키에 여러 줄 (순서 유지)
+}
+
+private static T Load<T>(string fileName) where T : class
+{
+    var text = Resources.Load<TextAsset>(Folder + fileName);
+    if (!text) { Debug.LogError(...); return null; }
+    return JsonUtility.FromJson<T>(text.text);
+}
+
+// id 가 겹치면 먼저 나온 것을 쓴다. 중복은 시트 실수이므로 경고를 남긴다.
+private static Dictionary<string, T> Index<T>(List<T> list, Func<T, string> key, string typeName)
+{
+    ...
+    if (!dic.TryAdd(id, item))
+        Debug.LogWarning($"[GameTables] {typeName} 에 중복된 id 가 있습니다: {id}");
+}
+
+public AttackData GetAttack(string id) => Get(attackById, id);
+public IReadOnlyList<DialogueChoiceData> GetChoices(string npcId) => ...;
+```
+
+- 조회는 `Get*` 메서드로만 합니다. 리스트를 `Find` 로 훑지 않습니다.
+- 한 셀에 여러 값이 든 칸(`"a;b;c"`)은 문자열로 두고, 쓰는 곳에서 `TableParse.Split` 으로 나눕니다.
+- 해석 비용이 있는 줄은 해석한 결과를 캐시합니다. 같은 종류의 몬스터는 `MonsterProfile` 하나를 같이 씁니다.
+
+```csharp
+// Character/Monster/MonsterProfile.cs
+public MonsterProfile Get(string id)
+{
+    if (cache.TryGetValue(id, out var profile))
+        return profile;
+
+    var data = tables.GetMonster(id);
+    profile = data != null ? MonsterProfile.From(data) : null;   // 패턴 · 범위 · 쿨타임 문자열을 한 번만 자른다
+    cache[id] = profile;
+    return profile;
+}
+```
+
+### 에셋 카탈로그: ScriptableObject
+
+풀에 넣을 프리팹(`PoolPrefabCatalog`), 효과음 · 배경음(`SoundCatalog`), 무기 스킨(`WeaponSkinCatalog`)은 ScriptableObject 에 목록으로 둡니다.
+목록은 에디터에서 인스펙터 우클릭(Cache Prefabs, Cache Sounds)으로 채워 두고, 실행 중에는 폴더를 훑지 않습니다.
+
+카탈로그를 찾지 못하면 에러를 남기고 빈 구현으로 대신해 게임은 계속 돕니다.
+
+```csharp
+// Core/Bootstrap/GameBootstrap.cs
+var catalog = Resources.Load<SoundCatalog>(SoundCatalog.ResourcePath);
+if (!catalog)
+{
+    Debug.LogError(...);
+    Services.Register<ISoundPlayer>(new NullSoundPlayer());
+    Services.Register<IBgmPlayer>(new NullBgmPlayer());
+    return;
+}
+Services.Register<ISoundPlayer>(new SoundPlayer(catalog, sfxHost));
+```
+
+### 세이브: SaveService
+
+슬롯을 고르면 `GameSession` 이 세이브를 읽거나 새로 만든 뒤 전투 씬으로 넘어갑니다.
+
+```csharp
+// Core/Scenes/GameSession.cs
+private void Load()
+{
+    if (saveService.HasSave(Slot))
+    {
+        // 원본과 .bak 모두 읽지 못했다. 새 게임으로 덮어쓰지 않는다.
+        if (!saveService.Load(Slot))
+            throw new InvalidOperationException(...);
+    }
+    else
+    {
+        saveService.NewGame(Slot);
+    }
+}
+```
+
+`SaveService` 는 세이브 내용을 모릅니다. 각 시스템이 `ISaveParticipant` 로 자기 섹션만 읽고 씁니다.
+
+```csharp
+// Core/Save/ISaveParticipant.cs
+public interface ISaveParticipant
+{
+    void OnNewGame(SaveData data);   // 자기 섹션을 기본값으로 채운다
+    void OnLoaded(SaveData data);    // 자기 섹션을 읽어 런타임 상태를 만든다
+    void OnSaving(SaveData data);    // 런타임 상태를 자기 섹션에 기록한다
+}
+
+// Core/Save/SaveService.cs
+public bool Load(int slot)
+{
+    if (!TryPeek(slot, out SaveData data))   // 파일 읽기 + 버전 변환
+        return false;
+
+    Current = data;
+    foreach (var participant in participants)
+        participant.OnLoaded(Current);
+    return true;
+}
+```
+
+**파일 쓰기**는 임시 파일에 먼저 쓰고 교체합니다. 쓰는 도중 꺼져도 원본이 남고, 원본이 깨졌으면 직전 저장본(`.bak`)으로 읽습니다.
+
+```csharp
+// Core/Save/JsonFileSaveStorage.cs
+File.WriteAllText(tempPath, json, Utf8NoBom);
+
+if (File.Exists(path))
+    File.Replace(tempPath, path, path + BackupExtension);
+else
+    File.Move(tempPath, path); // 최초 저장은 원본이 없어서 Replace 불가
+
+public bool TryRead<T>(string name, out T data)
+{
+    if (TryReadFile(path, out data))
+        return true;
+
+    // 원본이 없거나 깨졌으면 직전 저장본으로 복구
+    return TryReadFile(path + BackupExtension, out data);
+}
+```
+
+**버전 변환**: 세이브 구조가 바뀌면 `ISaveMigration` 을 하나 추가합니다. 읽을 때 현재 버전까지 차례로 올립니다.
+
+```csharp
+// Core/Save/SaveMigrator.cs
+public void Migrate(SaveData data)
+{
+    if (data.version > currentVersion)
+        return;   // 더 새로운 빌드에서 만든 세이브. 내리지 않고 그대로 쓴다.
+
+    while (data.version < currentVersion)
+    {
+        if (migrations.TryGetValue(data.version, out ISaveMigration migration))
+            migration.Apply(data);
+        data.version++;
+    }
+}
+```
+
+- `JsonUtility` 는 `Dictionary` 를 직렬화하지 못합니다. 세이브의 목록(`progress.players`, `relics.owned` 등)은 `List` 로 둡니다. 항목이 3~20개라 선형 탐색으로 충분합니다.
+- 방 기록은 로드할 때마다 씬에 배치된 오브젝트와 개수를 맞춥니다(`Room.InfoSetting`). 레벨에 상자를 더 놓아도 예전 세이브가 그대로 읽힙니다.
+
+### 설정: PlayerPrefs
+
+키 설정 · 볼륨 · 해상도 · 언어는 슬롯과 상관없이 기기에 적용되므로 세이브와 따로 `PlayerPrefs` 에 둡니다.
+설정 하나는 `Setting<T>` 이고 키 · 기본값 · 현재값을 함께 가집니다.
+
+```csharp
+// Core/Settings/Setting.cs
+public T Value
+{
+    get => value;
+    set
+    {
+        T sanitized = Sanitize(value);              // 범위 보정
+        if (EqualityComparer<T>.Default.Equals(this.value, sanitized))
+            return;                                 // 값이 실제로 바뀌었을 때만 알린다
+
+        this.value = sanitized;
+        Write(sanitized);
+        Changed?.Invoke(sanitized);
+        ValueChanged?.Invoke();
+    }
+}
+```
+
+- 해상도는 가로 · 세로를 한 값(`Vector2Int`)으로 다룹니다. 한쪽만 바뀐 중간 상태가 적용되지 않습니다.
+- 설정 묶음(`OptionsGroup`)은 불러온 뒤 `Changed` 를 한 번 알립니다. 적용하는 쪽(`VideoOptionsApplier` 등)은 `Load` 전에 구독해 두어 초기값을 반영합니다.
+
+```csharp
+// Core/Bootstrap/GameBootstrap.cs
+// 적용하는 쪽이 먼저 구독해야 Load 의 Changed 로 초기값이 반영된다
+videoApplier = new VideoOptionsApplier(video);
+
+audio.Load();
+video.Load();
+gameplay.Load();
 ```
